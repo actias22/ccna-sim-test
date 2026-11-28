@@ -143,7 +143,7 @@ SW-1(config-if-range)#no cdp enable`
   // -------------------------------------------------------------
   {
     id: "new_q3",
-    title: "【新】問題③",
+    title: "【新】問題②",
     image: "img/new_q3.png",
     description: `
       <div class="task-section">
@@ -200,7 +200,7 @@ OSPF processes reset`
   // -------------------------------------------------------------
   {
     id: "new_q4",
-    title: "【新】問題④-1",
+    title: "【新】問題③-1",
     image: "img/new_q4.png",
     description: `
       <div class="task-section">
@@ -270,7 +270,7 @@ R2（最後のホストIP）： 2001:db8:12::3/126`
   // -------------------------------------------------------------
   {
     id: "new_q4_2",
-    title: "【新】問題④-2",
+    title: "【新】問題③-2",
     image: "img/new_q4-2.png",
     description: `
       <div class="task-section">
@@ -340,7 +340,7 @@ R2（最後のホストIP）： 2001:db8:12::13/126`
   // -------------------------------------------------------------
   {
     id: "new_q5",
-    title: "【新】問題⑤　※変更有",
+    title: "【新】問題④　※変更有",
     image: "img/new_q5.png",
     description: `
       <div class="task-section">
@@ -463,7 +463,7 @@ Sw1,Sw2(config-if)# lldp receive`
   // -------------------------------------------------------------
   {
     id: "new_q7",
-    title: "【新】問題⑦",
+    title: "【新】問題⑤",
     image: "img/new_q7.png",
     description: `
       <div class="task-section">
@@ -534,7 +534,7 @@ SW-1(config-if)#no cdp enable`
   // -------------------------------------------------------------
   {
     id: "new_q8",
-    title: "【新】問題⑧　※変更有",
+    title: "【新】問題⑥　※変更有",
     image: "img/new_q8.png",
     description: `
       <div class="task-section">
@@ -606,7 +606,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
   // -------------------------------------------------------------
   {
     id: "new_q9",
-    title: "【新】問題⑨",
+    title: "【新】問題⑦",
     image: "img/new_q9.png",
     description: `
       <div class="task-section">
@@ -646,7 +646,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
   // -------------------------------------------------------------
   {
     id: "new_q10",
-    title: "【新】問題⑩",
+    title: "【新】問題⑧",
     image: "img/new_q10.png", // 必要に応じてファイル名/パスを調整してください
     description: `
       <div class="task-section">
@@ -703,7 +703,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
   // -------------------------------------------------------------
   {
     id: "new_q11",
-    title: "【新】問題⑪",
+    title: "【新】問題⑨",
     image: "img/new_q11.png",
     description: `
       <div class="task-section">
