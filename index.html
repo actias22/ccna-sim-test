@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCNA Simulator - Start</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <style>
+        /* 追加: 画面左上の別サイトリンク用スタイル */
+        .top-left-link {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background-color: rgba(45, 45, 45, 0.9);
+            color: #4da3ff;
+            border: 1px solid #4da3ff;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            transition: all 0.2s ease;
+        }
+        .top-left-link:hover {
+            background-color: #4da3ff;
+            color: #121212;
+        }
+        @media (max-width: 768px) {
+            .top-left-link {
+                position: static;
+                display: inline-block;
+                margin: 15px 0 0 15px;
+            }
+            .start-container {
+                padding-top: 20px;
+            }
+        }
+
+        /* 追加: カード内のボタン用スタイル */
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .mode-btn {
+            flex: 1;
+            text-align: center;
+            padding: 10px 5px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .btn-normal {
+            background-color: #0066cc;
+            color: white;
+            border: 1px solid #0055aa;
+        }
+        .btn-normal:hover {
+            background-color: #0055aa;
+        }
+        .btn-practice {
+            background-color: #4CAF50; /* 練習モードは緑色など区別しやすい色に */
+            color: white;
+            border: 1px solid #45a049;
+        }
+        .btn-practice:hover {
+            background-color: #45a049;
+        }
+        .btn-exam {
+            background-color: #f44336; /* 試験モードは赤色 */
+            color: white;
+            border: 1px solid #d32f2f;
+        }
+        .btn-exam:hover {
+            background-color: #d32f2f;
+        }
+        /* カード自体がリンクだった場合の名残を消すための調整 */
+        .scenario-card {
+            display: flex;
+            flex-direction: column;
+            cursor: default; /* カード全体のマウスポインタを通常に */
+        }
+    </style>
+
+    <!-- 動作検証のため一時的に認証を無効化
+    <script>
+        const SECRET_KEY = "actias22"; // ① ここに任意の合言葉（半角英数字）を設定してください
+        const RETURN_URL = "https://script.google.com/macros/s/AKfycbwuT4rJ6aV2Gi-cOVayvDuvMSuu69w35fb6u7XfXsVJ/dev"; // ② 追い返す先のGASのURLを設定してください
+        
+        const currentUrlParams = new URLSearchParams(window.location.search);
+        const providedKey = currentUrlParams.get('key');
+
+        if (providedKey === SECRET_KEY) {
+            // 合言葉が一致した場合：認証済みとして記録し、URLから合言葉を消去
+            sessionStorage.setItem('isSimulatorAuth', 'true');
+            currentUrlParams.delete('key');
+            const newUrl = window.location.pathname + (currentUrlParams.toString() ? '?' + currentUrlParams.toString() : '');
+            window.history.replaceState(null, null, newUrl);
+            
+        } else if (sessionStorage.getItem('isSimulatorAuth') !== 'true') {
+            // 合言葉がなく、認証記録もない場合：元のサイトへ強制送還
+            window.top.location.href = RETURN_URL;
+        }
+    </script>
+    -->
+    <script src="js/scenario_data.js"></script>
+</head>
+
+<body>
+    <div class="start-container">
+        <div class="title-group">
+            <h1 class="main-title">CCNA Simulator</h1>
+            <p class="subtitle">powered by Actias</p>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 30px;">
+            <a href="tutorial.html" target="_blank" style="
+                display: inline-block;
+                color: #0066cc;
+                text-decoration: none;
+                font-weight: bold;
+                border: 2px solid #0066cc;
+                padding: 12px 24px;
+                border-radius: 30px;
+                background-color: #fff;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                transition: all 0.3s ease;
+            " onmouseover="this.style.backgroundColor='#0066cc'; this.style.color='#fff';" 
+               onmouseout="this.style.backgroundColor='#fff'; this.style.color='#0066cc';">
+                📖 シミュレーターの使い方ガイドを確認する
+            </a>
+        </div>
+        <div class="scenario-grid" id="scenario-list">
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const listEl = document.getElementById('scenario-list');
+
+            if (typeof scenarios !== 'undefined') {
+                // ▼ 一時対応: 表示したい問題のIDのみを指定 ▼
+                const visibleIds = ['new_q4_2', 'new_q5', 'new_q8', 'new_q10', 'new_q11'];
+                const targetScenarios = scenarios.filter(scene => visibleIds.includes(scene.id));
+
+                // ▼ 通常表示に戻す場合は上記2行を削除し、下の1行のコメントを外してください ▼
+                // const targetScenarios = scenarios.filter(scene => scene.id !== 'free' && scene.id !== 'new_q2' && scene.id !== 'new_q6');
+
+                targetScenarios.forEach(scene => {
+                    // 変更: <a>タグではなく<div>タグでカードを作成
+                    const card = document.createElement('div');
+                    card.className = 'scenario-card';
+
+                    if (scene.image) {
+                        const img = document.createElement('img');
+                        img.src = scene.image;
+                        img.alt = scene.title;
+                        img.className = 'scenario-thumbnail';
+                        card.appendChild(img);
+                    }
+
+                    const title = document.createElement('h3');
+                    title.textContent = scene.title;
+                    card.appendChild(title);
+
+                    // 追加: ボタンをまとめるグループを作成
+                    const btnGroup = document.createElement('div');
+                    btnGroup.className = 'button-group';
+
+                    if (scene.generateVars && typeof scene.generateVars === 'function') {
+                        // 試験モード専用問題の場合（練習モードボタンを除外）
+                        const examTag = document.createElement('p');
+                        examTag.style = 'color: red; font-weight: bold; font-size: 12px; margin: 5px 0 0 0; text-align: center;';
+                        examTag.textContent = '※アドレス/サブネットが毎回変動';
+                        card.appendChild(examTag);
+
+                        const btnExam = document.createElement('a');
+                        btnExam.className = 'mode-btn btn-exam';
+                        btnExam.href = `simulator.html?scenario=${scene.id}&mode=exam`;
+                        btnExam.textContent = '試験モード';
+
+                        btnGroup.appendChild(btnExam);
+                    } else {
+                        // 通常問題の場合
+                        const btnNormal = document.createElement('a');
+                        btnNormal.className = 'mode-btn btn-normal';
+                        btnNormal.href = `simulator.html?scenario=${scene.id}`;
+                        btnNormal.textContent = '本番モード';
+
+                        const btnPractice = document.createElement('a');
+                        btnPractice.className = 'mode-btn btn-practice';
+                        btnPractice.href = `simulator.html?scenario=${scene.id}&mode=practice`;
+                        btnPractice.textContent = '練習モード';
+
+                        btnGroup.appendChild(btnNormal);
+                        btnGroup.appendChild(btnPractice);
+                    }
+                    
+                    card.appendChild(btnGroup);
+                    listEl.appendChild(card);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

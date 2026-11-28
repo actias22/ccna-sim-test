@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cisco CCNA コマンドシミュレーター</title>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; 
+        }
+        body { 
+            font-family: 'Courier New', monospace; 
+            background-color: #1a1a1a; 
+            color: #f0f0f0; 
+            box-sizing: border-box;
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+        }
+        h1 { color: #0066cc; margin-bottom: 20px; }
+        .mode-selector { display: none; margin-bottom: 15px; }
+        .powered-by { color: white; margin-top: -15px; margin-bottom: 15px; font-size: 14px; font-family: 'Courier New', monospace; }
+        button { background-color: #0066cc; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; min-width: 120px; }
+        button:hover { background-color: #0055aa; }
+        button.active { background-color: #004488; font-weight: bold; }
+        
+        .terminal-container { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            border: 1px solid #333; 
+            border-radius: 5px; 
+            background-color: #000;
+            overflow: hidden; 
+            min-height: 0; 
+            position: relative;
+            cursor: text; 
+        }
+        
+        #terminal { 
+            flex: 1; 
+            padding: 10px; 
+            color: #33ff33; 
+            font-size: 14px; 
+            overflow-y: auto; 
+            white-space: pre-wrap; 
+            word-break: break-all;
+        }
+
+        .log-line {
+            white-space: pre-wrap;
+            line-height: 1.2;
+            margin-bottom: 2px;
+        }
+
+        #current-input-line {
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            line-height: 1.2;
+            margin-top: 2px;
+        }
+        
+        #prompt { 
+            color: #33ff33; 
+            font-family: 'Courier New', monospace; 
+            font-weight: bold;
+            white-space: pre; 
+        }
+
+        #input-before, #input-after {
+            color: #33ff33;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+        }
+
+        #cursor {
+            display: inline-block;
+            background-color: #33ff33;
+            color: #000; 
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        #command-input { 
+            opacity: 0; 
+            position: absolute; 
+            left: -9999px; 
+            top: 0;
+            width: 1px; 
+            height: 1px; 
+        }
+    </style>
+</head>
+<body>
+    <div class="mode-selector">
+        <button id="switch-mode-btn">スイッチモード</button>
+        <button id="router-mode-btn" class="active">ルーターモード</button>
+    </div>
+    
+    <div style="text-align: right; margin-bottom: 10px;">
+        <a href="tutorial.html" target="_blank" style="color: #33ff33; text-decoration: none; font-size: 14px; border: 1px solid #33ff33; padding: 6px 12px; border-radius: 4px; background-color: #000; display: inline-block;">
+            使い方ガイドを開く ↗
+        </a>
+    </div>
+    <div class="terminal-container">
+        <div id="terminal">
+            <div id="current-input-line">
+                <span id="prompt">※読み込みエラー：ページを再読み込みしてください。</span><span id="input-before"></span><span id="cursor"></span><span id="input-after"></span>
+            </div>
+        </div>
+        <input type="text" id="command-input" autofocus="" autocomplete="off" spellcheck="false">
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const terminal = document.getElementById('terminal');
+            const promptSpan = document.getElementById('prompt');
+            const commandInput = document.getElementById('command-input');
+            const inputBefore = document.getElementById('input-before');
+            const inputAfter = document.getElementById('input-after');
+            const cursor = document.getElementById('cursor');
+            const currentInputLine = document.getElementById('current-input-line');
+            const switchModeBtn = document.getElementById('switch-mode-btn');
+            const routerModeBtn = document.getElementById('router-mode-btn');
+
+            function syncInputDisplay() {
+                const val = commandInput.value;
+                const pos = commandInput.selectionStart || 0; 
+                
+                inputBefore.textContent = val.substring(0, pos);
+                
+                if (pos < val.length) {
+                    cursor.textContent = val.charAt(pos);
+                    inputAfter.textContent = val.substring(pos + 1);
+                } else {
+                    cursor.textContent = '\u00A0'; 
+                    inputAfter.textContent = '';
+                }
+                
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            document.addEventListener('click', () => {
+                commandInput.focus();
+                setTimeout(syncInputDisplay, 0); 
+            });
+
+            commandInput.addEventListener('input', syncInputDisplay);
+            
+            commandInput.addEventListener('focus', () => {
+                cursor.style.display = 'inline-block';
+            });
+            commandInput.addEventListener('blur', () => {
+                cursor.style.display = 'none';
+            });
+
+            const observer = new MutationObserver(() => {
+                terminal.scrollTop = terminal.scrollHeight;
+            });
+            observer.observe(terminal, { childList: true, subtree: true });
+
+            window.onerror = function (message, source, lineno, colno, error) {
+                console.error('エラー:', message, source, lineno); return true;
+            };
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const paramType = urlParams.get('type'); 
+            const paramHostname = urlParams.get('hostname');
+
+            let deviceType = paramType === 'switch' ? 'switch' : 'router';
+            const initialHostname = paramHostname ? paramHostname : (deviceType === 'switch' ? 'Switch' : 'Router');
+
+            let commandHistory = [];
+            let historyIndex = 0;
+            let isInitialized = false;
+
+            const defaultSwitchInterfaces = { "Ethernet0/0": {}, "Ethernet0/1": {}, "Ethernet0/2": {}, "Ethernet0/3": {}, "GigabitEthernet0/1": {} };
+            const defaultRouterInterfaces = { "Ethernet0/0": {}, "Ethernet0/1": {}, "GigabitEthernet0/0": {}, "GigabitEthernet0/1": {} };
+
+            const initialSwitchState = {
+                mode: 'user', hostname: initialHostname, awaitingInput: null,
+                screenLog: [], commandHistory: [],
+                interfaces: JSON.parse(JSON.stringify(defaultSwitchInterfaces)), 
+                vlans: { '1': { name: 'default', status: 'active' } },
+                currentInterface: null, currentInterfaceRange: [], currentVlan: null, currentLine: null, currentAcl: null, currentRouterProcess: null, configStack: [],
+                cdpEnabled: true, runningConfig: {
+                    hostname: initialHostname, 
+                    interfaces: JSON.parse(JSON.stringify(defaultSwitchInterfaces)), 
+                    vlans: { '1': { name: 'default', status: 'active' } },
+                    security: { users: {}, portSecurity: {}, sshKeysGenerated: false },
+                    lines: {}, acls: {}, cdp: { enabled: true, interfaces: {} },
+                    lldp: { enabled: false, interfaces: {} },
+                    ntp: { server: null },
+                    dhcpSnooping: { enabled: false, vlans: [], verifyMac: false }, logs: [], startupConfig: null
+                }
+            };
+
+            const initialRouterState = {
+                mode: 'user', hostname: initialHostname, awaitingInput: null,
+                screenLog: [], commandHistory: [],
+                interfaces: JSON.parse(JSON.stringify(defaultRouterInterfaces)), 
+                currentInterface: null, currentInterfaceRange: [], currentLine: null, currentAcl: null, currentRouterProcess: null, configStack: [],
+                cdpEnabled: true, runningConfig: {
+                    hostname: initialHostname, 
+                    interfaces: JSON.parse(JSON.stringify(defaultRouterInterfaces)), 
+                    routing: { staticRoutes: [], ospf: {} },
+                    security: { users: {}, portSecurity: {}, sshKeysGenerated: false },
+                    lines: {}, acls: {}, cdp: { enabled: true, interfaces: {} },
+                    lldp: { enabled: false, interfaces: {} },
+                    ntp: { server: null },
+                    nat: { insideSourceList: null, interfaceOverload: null }, logs: [], startupConfig: null
+                }
+            };
+
+            const persistentStates = {
+                'switch': JSON.parse(JSON.stringify(initialSwitchState)),
+                'router': JSON.parse(JSON.stringify(initialRouterState))
+            };
+
+            let deviceState = persistentStates[deviceType];
+
+            function appendToTerminal(text) {
+                if (!deviceState.screenLog) deviceState.screenLog = [];
+                deviceState.screenLog.push(text);
+                if (deviceState.screenLog.length > 5000) deviceState.screenLog.shift();
+
+                const div = document.createElement('div');
+                div.className = 'log-line';
+                div.textContent = text;
+                terminal.insertBefore(div, currentInputLine);
+                
+                const lines = terminal.querySelectorAll('.log-line');
+                if (lines.length > 5000) {
+                    terminal.removeChild(lines[0]);
+                }
+            }
+
+            function clearTerminal() { 
+                const lines = terminal.querySelectorAll('.log-line');
+                lines.forEach(line => terminal.removeChild(line));
+            }
+
+            function renderTerminal() {
+                clearTerminal();
+                if (deviceState.screenLog && deviceState.screenLog.length > 0) {
+                    deviceState.screenLog.forEach(text => {
+                        const div = document.createElement('div');
+                        div.className = 'log-line';
+                        div.textContent = text;
+                        terminal.insertBefore(div, currentInputLine);
+                    });
+                } else {
+                    appendToTerminal(deviceType === 'switch' ? 'Cisco IOS Software, C2960...' : 'Cisco IOS Software, C1900...');
+                    appendToTerminal('Press ENTER to continue...');
+                }
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            function showInvalidMarker(rawVal, args, errorIndex) {
+                const safeErrorIndex = Math.min(errorIndex, args.length - 1);
+                const errorWord = args[safeErrorIndex] || '';
+                
+                let index = 0;
+                for (let i = 0; i < safeErrorIndex; i++) {
+                    const wordIndex = rawVal.indexOf(args[i], index);
+                    if (wordIndex !== -1) {
+                        index = wordIndex + args[i].length;
+                    }
+                }
+                const targetIndex = rawVal.indexOf(errorWord, index);
+                const finalIndex = targetIndex !== -1 ? targetIndex : rawVal.length;
+                
+                const promptLength = promptSpan.textContent.length;
+                appendToTerminal(' '.repeat(promptLength + finalIndex) + '^');
+                appendToTerminal('% Invalid input detected at \'^\' marker.');
+            }
+            
+            function initializeEngine() {
+                if (isInitialized) return;
+                isInitialized = true;
+                
+                if (deviceType === 'switch') {
+                    switchModeBtn.classList.add('active');
+                    routerModeBtn.classList.remove('active');
+                } else {
+                    routerModeBtn.classList.add('active');
+                    switchModeBtn.classList.remove('active');
+                }
+
+                renderTerminal();
+                updatePrompt();
+                
+                commandInput.focus();
+            }
+
+            function updatePrompt() {
+                if (deviceState.awaitingInput === 'ospf_clear') {
+                    promptSpan.textContent = 'Reset ALL OSPF processes? [no]: ';
+                    return;
+                }
+                if (deviceState.awaitingInput === 'copy_run_start') {
+                    promptSpan.textContent = 'Destination filename [startup-config]? ';
+                    return;
+                }
+
+                let prompt = deviceState.hostname;
+                switch (deviceState.mode) {
+                    case 'user': prompt += '>'; break;
+                    case 'privileged': prompt += '#'; break;
+                    case 'config': prompt += '(config)#'; break;
+                    case 'interface': prompt += '(config-if)#'; break;
+                    case 'interface-range': prompt += '(config-if-range)#'; break;
+                    case 'vlan': prompt += '(config-vlan)#'; break;
+                    case 'line': prompt += '(config-line)#'; break;
+                    case 'acl': prompt += '(config-ext-nacl)#'; break;
+                    case 'router': prompt += '(config-router)#'; break;
+                }
+                promptSpan.textContent = prompt;
+            }
+
+            function switchToDeviceMode(mode) {
+                if (deviceType === mode) return; 
+
+                deviceType = mode;
+                deviceState = persistentStates[deviceType]; 
+
+                commandHistory = deviceState.commandHistory || [];
+                historyIndex = commandHistory.length;
+
+                if (mode === 'switch') {
+                    switchModeBtn.classList.add('active'); routerModeBtn.classList.remove('active');
+                } else {
+                    routerModeBtn.classList.add('active'); switchModeBtn.classList.remove('active');
+                }
+                
+                if (!isInitialized) initializeEngine();
+                else {
+                    renderTerminal(); 
+                    updatePrompt();
+                    commandInput.value = '';
+                    syncInputDisplay();
+                    commandInput.focus();
+                }
+            }
+            
+            function onResetConfirmed() {
+                persistentStates[deviceType] = JSON.parse(JSON.stringify(deviceType === 'switch' ? initialSwitchState : initialRouterState));
+                deviceState = persistentStates[deviceType];
+                
+                clearTerminal();
+                appendToTerminal(deviceType === 'switch' ? 'Cisco IOS Software, C2960...' : 'Cisco IOS Software, C1900...');
+                appendToTerminal('Press ENTER to continue...');
+                updatePrompt();
+                
+                commandHistory = [];
+                deviceState.commandHistory = [];
+                commandInput.value = '';
+                syncInputDisplay();
+                commandInput.focus();
+            }
+
+            function normalizeInterfaceName(input) {
+                const match = input.trim().match(/^([a-zA-Z-]+)\s*(.*)$/);
+                if (!match) return input;
+                let prefix = match[1].toLowerCase();
+                if (prefix.startsWith('fa')) prefix = 'FastEthernet';
+                else if (prefix.startsWith('gi')) prefix = 'GigabitEthernet';
+                else if (prefix.startsWith('se')) prefix = 'Serial';
+                else if (prefix.startsWith('vl')) prefix = 'Vlan';
+                else if (prefix.startsWith('lo')) prefix = 'Loopback';
+                else if (prefix.startsWith('tu')) prefix = 'Tunnel';
+                else if (prefix.startsWith('e')) prefix = 'Ethernet';
+                else if (prefix.startsWith('po')) prefix = 'Port-channel';
+                return prefix + match[2];
+            }
+
+            function parseInterfaceRange(rangeStr) {
+                const interfaces = [];
+                const parts = rangeStr.split(',');
+                for (let part of parts) {
+                    part = part.trim();
+                    if (part.includes('-')) {
+                        const [startStr, endStr] = part.split('-').map(s => s.trim());
+                        const normalizedStart = normalizeInterfaceName(startStr);
+                        const match = normalizedStart.match(/^([a-zA-Z-]+[\d\/]*\/)?(\d+)$/);
+                        if (match && match[1]) {
+                            const prefix = match[1];
+                            const startNum = parseInt(match[2]);
+                            const endMatch = endStr.match(/\d+$/);
+                            const endNum = endMatch ? parseInt(endMatch[0]) : startNum;
+                            for (let i = startNum; i <= endNum; i++) interfaces.push(`${prefix}${i}`);
+                        } else {
+                            interfaces.push(normalizedStart);
+                        }
+                    } else {
+                        interfaces.push(normalizeInterfaceName(part));
+                    }
+                }
+                return interfaces;
+            }
+
+            const physicalPortRegex = /^(Ethernet|FastEthernet|GigabitEthernet|Serial|TenGigabitEthernet)/;
+
+            const commandVocabulary = {
+                'user': ['enable', 'ping', 'traceroute', 'ssh', 'show', 'exit'],
+                'privileged': ['auto', 'clear', 'clock', 'configure', 'connect', 'copy', 'debug', 'delete', 'dir', 'disable', 'disconnect', 'enable', 'erase', 'exit', 'logout', 'mkdir', 'more', 'no', 'ping', 'reload', 'resume', 'rmdir', 'send', 'setup', 'show', 'ssh', 'telnet', 'terminal', 'traceroute', 'undebug', 'vlan', 'write'],
+                'config': ['aaa', 'access-list', 'banner', 'bba-group', 'boot', 'cdp', 'class-map', 'clock', 'config-register', 'crypto', 'default', 'do', 'dot11', 'enable', 'end', 'exit', 'flow', 'hostname', 'interface', 'ip', 'ipv6', 'key', 'line', 'lldp', 'logging', 'login', 'mac', 'mac-address-table', 'mls', 'monitor', 'no', 'ntp', 'parameter-map', 'parser', 'policy-map', 'port-channel', 'priority-list', 'privilege', 'queue-list','route-map', 'router', 'sdm', 'secure', 'security', 'service', 'snmp-server', 'spanning-tree', 'tacacs-server', 'username', 'vlan', 'vpdn', 'vpdn-group', 'vtp', 'zone', 'zone-pair'],
+                'interface': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
+                'interface-range': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
+                'vlan': ['name', 'remote-span', 'exit', 'end', 'no'],
+                'line': ['transport', 'login', 'password', 'exit', 'end', 'no'],
+                'acl': ['permit', 'deny', 'remark', 'no', 'exit', 'end'],
+                'router': ['area', 'auto-cost', 'default-information', 'distance', 'end', 'exit', 'log-adjacency-changes', 'neighbor', 'network', 'no', 'passive-interface', 'redistribute', 'router-id']
+            };
+
+            function getCandidates(words, mode) {
+                const lastWord = words[words.length - 1] !== undefined ? words[words.length - 1] : '';
+                let candidates = [];
+
+                if (words.length === 2 && words[0] === 'no') {
+                    if (mode === 'config') {
+                        candidates = ['aaa', 'access-list', 'banner', 'bba-group', 'boot', 'cdp', 'class-map', 'clock', 'crypto', 'enable', 'flow', 'hostname', 'interface', 'ip', 'key', 'lldp', 'logging', 'login', 'mac', 'mls', 'monitor', 'ntp', 'parameter-map', 'parser', 'policy-map', 'port-channel', 'priority-list', 'privilege', 'queue-list', 'router', 'sdm', 'service', 'snmp-server', 'spanning-tree', 'tacacs-server', 'username', 'vlan', 'vtp'];
+                    } else if (mode.startsWith('interface')) {
+                        candidates = ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'delay', 'description', 'duplex', 'hold-queue', 'ip', 'lldp', 'mdix', 'mls', 'power', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'storm-control', 'switchport', 'tx-ring-limit'];
+                    } else if (mode === 'vlan') {
+                        candidates = ['name', 'remote-span'];
+                    } else if (mode === 'line') {
+                        candidates = ['login', 'password', 'transport'];
+                    } else if (mode === 'router') {
+                        candidates = ['area', 'auto-cost', 'default-information', 'distance', 'log-adjacency-changes', 'neighbor', 'network', 'passive-interface', 'redistribute', 'router-id'];
+                    }
+                } else if (words.length === 3 && words[0] === 'no' && words[1] === 'logging') {
+                    candidates = ['buffered', 'console', 'host', 'on', 'trap', 'userinfo'];
+                } 
+                else if (words.length === 3 && words[0] === 'no' && words[1] === 'cdp') {
+                    if (mode === 'config') candidates = ['run'];
+                    else if (mode.startsWith('interface')) candidates = ['enable'];
+                } else if (words.length === 3 && words[0] === 'no' && words[1] === 'lldp') {
+                    if (mode === 'config') candidates = ['run'];
+                    else if (mode.startsWith('interface')) candidates = ['receive', 'transmit'];
+                } 
+                else if (words.length === 3 && words[0] === 'no' && (words[1] === 'ip' || words[1] === 'ipv6')) {
+                    if (mode === 'config') {
+                        candidates = ['access-list', 'dhcp', 'domain-lookup', 'name-server', 'nat', 'route', 'ssh'];
+                    } else if (mode.startsWith('interface')) {
+                        candidates = ['access-group', 'address', 'authentication', 'dhcp', 'flow', 'hello-interval', 'helper-address', 'inspect', 'ips', 'mtu', 'nat', 'ospf', 'proxy-arp', 'split-horizon', 'summary-address', 'virtual-reassembly'];
+                    }
+                }
+                // ▼ 修正: conft 等で補完候補が出ないように厳密化 ▼
+                else if (words.length === 2 && 'configure'.startsWith(words[0].toLowerCase()) && words[0].length >= 4) {
+                    candidates = ['terminal'];
+                } 
+                else if (words.length === 2 && words[0] === 'copy') {
+                    candidates = ['flash:', 'ftp:', 'running-config', 'scp:', 'startup-config', 'tftp:'];
+                } else if (words.length === 3 && words[0] === 'copy') {
+                    const validMedia = ['flash:', 'ftp:', 'running-config', 'scp:', 'startup-config', 'tftp:'];
+                    const srcMatch = validMedia.find(m => m.startsWith(words[1].toLowerCase()));
+                    if (srcMatch) {
+                        candidates = validMedia.filter(m => m !== srcMatch);
+                    }
+                }
+                else if (words.length === 2 && words[0] === 'lldp') {
+                    if (mode === 'config') candidates = ['run'];
+                    else if (mode.startsWith('interface')) candidates = ['receive', 'transmit'];
+                } else if (words.length === 2 && words[0] === 'cdp') {
+                    if (mode === 'config') candidates = ['run'];
+                    else if (mode.startsWith('interface')) candidates = ['enable'];
+                } 
+                else if (words.length === 2 && words[0] === 'clear') {
+                    candidates = ['aaa', 'access-list', 'arp-cache', 'cdp', 'frame-relay', 'ip', 'ipv6', 'line', 'mac-address-table', 'vtp'];
+                } else if (words.length === 3 && words[0] === 'clear' && words[1] === 'ip') {
+                    candidates = ['bgp', 'dhcp', 'nat', 'ospf', 'route'];
+                } else if (words.length === 4 && words[0] === 'clear' && words[1] === 'ip' && words[2] === 'ospf') {
+                    candidates = ['process'];
+                } 
+                else if (words.length === 2 && words[0] === 'router') {
+                    candidates = ['ospf', 'rip', 'eigrp'];
+                } else if (words.length === 2 && (words[0] === 'show' || words[0] === 'sh')) {
+                    candidates = ['ip', 'running-config', 'vlan', 'mac-address-table'];
+                } else if (words.length === 3 && (words[0] === 'show' || words[0] === 'sh') && words[1] === 'ip') {
+                    candidates = ['nat', 'route', 'interface', 'ospf'];
+                } else if (words.length === 4 && (words[0] === 'show' || words[0] === 'sh') && words[1] === 'ip' && words[2] === 'nat') {
+                    candidates = ['translations'];
+                } else if (words.length === 4 && (words[0] === 'show' || words[0] === 'sh') && words[1] === 'ip' && (words[2] === 'interface' || words[2] === 'int')) {
+                    candidates = ['brief'];
+                } else if (words.length === 2 && (words[0] === 'interface' || words[0] === 'int')) {
+                    candidates = ['range', 'Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3'];
+                } else if (words.length === 3 && (words[0] === 'interface' || words[0] === 'int') && words[1] === 'range') {
+                    candidates = ['Ethernet0/0', 'Ethernet0/1', 'Ethernet0/2', 'Ethernet0/3'];
+                } 
+                else if (words.length === 2 && (words[0] === 'ip' || words[0] === 'ipv6')) {
+                    if (mode === 'config') {
+                        candidates = ['access-list', 'dhcp', 'domain-lookup', 'name-server', 'nat', 'route', 'ssh'];
+                    } else if (mode.startsWith('interface')) {
+                        candidates = ['access-group', 'address', 'authentication', 'dhcp', 'flow', 'hello-interval', 'helper-address', 'inspect', 'ips', 'mtu', 'nat', 'ospf', 'proxy-arp', 'split-horizon', 'summary-address', 'virtual-reassembly'];
+                    }
+                } 
+                else if (words.length === 3 && words[0] === 'ip' && words[1] === 'access-list') {
+                    candidates = ['extended', 'standard'];
+                } else if (words.length === 3 && words[0] === 'ip' && words[1] === 'ospf') {
+                    candidates = ['<1-65535>', 'authentication', 'authentication-key', 'cost', 'dead-interval', 'hello-interval', 'message-digest-key', 'network', 'priority'];
+                } else if (words.length === 4 && words[0] === 'ip' && words[1] === 'ospf' && !isNaN(words[2])) {
+                    candidates = ['area'];
+                } else if (words.length === 5 && words[0] === 'ip' && words[1] === 'ospf' && !isNaN(words[2]) && words[3] === 'area') {
+                    candidates = ['<0-4294967295>', 'A.B.C.D'];
+                }
+                else if (words.length === 4 && words[0] === 'network') {
+                    candidates = ['area'];
+                }
+                else if (words.length === 2 && words[0] === 'transport') {
+                    candidates = ['input'];
+                } else if (words.length === 3 && words[0] === 'transport' && words[1] === 'input') {
+                    candidates = ['telnet', 'ssh', 'all', 'none'];
+                } 
+                else if (words.length === 2 && words[0] === 'switchport') {
+                    candidates = ['access', 'mode', 'nonegotiate', 'port-security', 'priority', 'protected', 'trunk', 'voice'];
+                } else if (words.length === 3 && words[0] === 'switchport' && words[1] === 'mode') {
+                    candidates = ['access', 'trunk'];
+                } else if (words.length === 3 && words[0] === 'switchport' && words[1] === 'access') {
+                    candidates = ['vlan'];
+                } else if (words.length === 3 && words[0] === 'switchport' && words[1] === 'trunk') {
+                    candidates = ['encapsulation', 'allowed', 'native'];
+                } else if (words.length === 4 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'encapsulation') {
+                    candidates = ['dot1q'];
+                } else if (words.length === 4 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'allowed') {
+                    candidates = ['vlan'];
+                } else if (words.length === 4 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'native') {
+                    candidates = ['vlan'];
+                } else if (words.length === 2 && words[0] === 'channel-group') {
+                    candidates = ['1', '12'];
+                } else if (words.length === 3 && words[0] === 'channel-group' && (words[1] === '1' || words[1] === '12')) {
+                    candidates = ['mode'];
+                } else if (words.length === 4 && words[0] === 'channel-group' && words[2] === 'mode') {
+                    candidates = ['active', 'passive', 'on'];
+                } else if (words.length === 2 && words[0] === 'channel-protocol') {
+                    candidates = ['lacp', 'pagp'];
+                } else if (words.length === 1) {
+                    candidates = commandVocabulary[mode] || [];
+                }
+
+                return candidates.filter(cmd => cmd.startsWith(lastWord));
+            }
+
+            function handleTabCompletion(e) {
+                if (deviceState.awaitingInput) {
+                    e.preventDefault();
+                    return;
+                }
+                
+                e.preventDefault();
+                const currentInput = commandInput.value;
+                const words = currentInput.split(' ');
+                
+                let candidates = getCandidates(words, deviceState.mode);
+                
+                candidates = candidates.filter(c => !c.startsWith('<') && c !== 'A.B.C.D');
+
+                if (candidates.length === 1) {
+                    words[words.length - 1] = candidates[0];
+                    commandInput.value = words.join(' ') + ' ';
+                    syncInputDisplay();
+                } else if (candidates.length > 1) {
+                    let commonPrefix = candidates[0];
+                    for (let i = 1; i < candidates.length; i++) {
+                        let j = 0;
+                        while (j < commonPrefix.length && j < candidates[i].length && commonPrefix[j] === candidates[i][j]) {
+                            j++;
+                        }
+                        commonPrefix = commonPrefix.substring(0, j);
+                    }
+                    const lastWord = words[words.length - 1] || '';
+                    if (commonPrefix.length > lastWord.length) {
+                        words[words.length - 1] = commonPrefix;
+                        commandInput.value = words.join(' ');
+                        syncInputDisplay();
+                    }
+                }
+            }
+
+            function handleQuestionMark(e) {
+                if (deviceState.awaitingInput) return;
+                
+                e.preventDefault();
+                const currentInput = commandInput.value;
+                const words = currentInput.split(' ');
+                
+                const candidates = getCandidates(words, deviceState.mode);
+                
+                appendToTerminal(`${promptSpan.textContent}${currentInput}?`);
+                
+                if (candidates.length > 0) {
+                    candidates.forEach(c => appendToTerminal(`  ${c}`));
+                } else {
+                    appendToTerminal('% Unrecognized command');
+                }
+            }
+
+            function handleSshCommand(args) {
+                if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                let user = null; let targetIp = null;
+                for (let i = 1; i < args.length; i++) {
+                    if (args[i] === '-l') { 
+                        if (i + 1 >= args.length) { appendToTerminal('% Incomplete command.'); return; }
+                        user = args[i + 1]; i++; 
+                    } else if (!args[i].startsWith('-')) { targetIp = args[i]; }
+                }
+                if (!user || !targetIp) { appendToTerminal('% Incomplete command.'); return; }
+                appendToTerminal(`Trying ${targetIp} ...`);
+                window.parent.postMessage({ type: 'SSH_CHECK', targetIp: targetIp, user: user, sourceDeviceName: deviceState.hostname }, '*');
+            }
+
+            function processUserModeCommand(mainCommand, args, rawVal) {
+                // ▼ 修正: en / ena / enab / enabl / enable のみ許可（eneble 等のスペルミスを弾く） ▼
+                if ('enable'.startsWith(mainCommand) && mainCommand.length >= 2) {
+                    if (args.length > 1) { showInvalidMarker(rawVal, args, 1); return; }
+                    deviceState.mode = 'privileged';
+                    updatePrompt();
+                    return;
+                }
+                if (mainCommand === 'exit') {
+                     if (deviceState.isSshSession) { window.parent.postMessage({ type: 'SSH_EXIT' }, '*'); return; }
+                     appendToTerminal('Connection closed by foreign host.');
+                }
+                else if (mainCommand === 'ping' || mainCommand === 'traceroute') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                    
+                    if (!deviceState.runningConfig.logs) {
+                        deviceState.runningConfig.logs = [];
+                    }
+                    deviceState.runningConfig.logs.push({ command: mainCommand, target: args[1], timestamp: Date.now() });
+                    
+                    appendToTerminal('Type escape sequence to abort.');
+                    if (mainCommand === 'ping') {
+                        appendToTerminal(`Sending 5, 100-byte ICMP Echos to ${args[1]}, timeout is 2 seconds:`);
+                        appendToTerminal('!!!!!');
+                        appendToTerminal('Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms');
+                    } else {
+                        appendToTerminal(`Tracing the route to ${args[1]}`);
+                        appendToTerminal(`  1 ${args[1]} 10 msec 10 msec 10 msec`);
+                    }
+
+                    if (args[1] === '209.165.200.224' || args[1] === '10.200.220.6') {
+                        window.parent.postMessage({ type: mainCommand === 'ping' ? 'PING_CHECK' : 'TRACEROUTE_CHECK', targetIp: args[1], sourceDeviceName: deviceState.hostname, currentState: JSON.parse(JSON.stringify(deviceState)) }, '*');
+                    }
+                }
+                else if (mainCommand === 'show' || mainCommand === 'sh') {
+                    appendToTerminal('% Function not fully simulated in user mode.');
+                }
+                else if (mainCommand === 'ssh') handleSshCommand(args);
+                else showInvalidMarker(rawVal, args, 0);
+                updatePrompt();
+            }
+
+            function processPrivilegedModeCommand(mainCommand, args, rawVal) {
+                // ▼ 修正: conf〜configure とスペース区切りの t〜terminal を厳密にチェック ▼
+                if ('configure'.startsWith(mainCommand) && mainCommand.length >= 4) {
+                    if (args.length < 2) {
+                        appendToTerminal('% Incomplete command.');
+                    } else if (!'terminal'.startsWith(args[1].toLowerCase())) {
+                        showInvalidMarker(rawVal, args, 1);
+                    } else if (args.length > 2) {
+                        showInvalidMarker(rawVal, args, 2);
+                    } else {
+                        deviceState.mode = 'config';
+                        deviceState.configStack.push('privileged');
+                        appendToTerminal('Enter configuration commands, one per line.  End with CNTL/Z.');
+                    }
+                }
+                else if (mainCommand === 'exit') deviceState.mode = 'user';
+                else if (mainCommand === 'clear') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); }
+                    else if (args[1] !== 'ip') { showInvalidMarker(rawVal, args, 1); }
+                    else if (args.length < 3) { appendToTerminal('% Incomplete command.'); }
+                    else if (args[2] !== 'ospf') { showInvalidMarker(rawVal, args, 2); }
+                    else if (args.length < 4) { appendToTerminal('% Incomplete command.'); }
+                    else if (args[3] !== 'process' && args[3] !== 'proc') { showInvalidMarker(rawVal, args, 3); }
+                    else { deviceState.awaitingInput = 'ospf_clear'; }
+                }
+                else if (mainCommand === 'copy') {
+                    const validMedia = ['flash:', 'ftp:', 'running-config', 'scp:', 'startup-config', 'tftp:'];
+                    if (args.length < 2) {
+                        appendToTerminal('% Incomplete command.');
+                    } else {
+                        const srcMatch = validMedia.find(m => m.startsWith(args[1].toLowerCase()));
+                        if (!srcMatch) {
+                            showInvalidMarker(rawVal, args, 1);
+                        } else if (args.length < 3) {
+                            appendToTerminal('% Incomplete command.');
+                        } else {
+                            const dstMatch = validMedia.find(m => m.startsWith(args[2].toLowerCase()));
+                            if (!dstMatch) {
+                                showInvalidMarker(rawVal, args, 2);
+                            } else {
+                                if (srcMatch === 'running-config' && dstMatch === 'startup-config') {
+                                    deviceState.awaitingInput = 'copy_run_start';
+                                } else {
+                                    appendToTerminal('% Function not fully simulated.');
+                                }
+                            }
+                        }
+                    }
+                }
+                else if (mainCommand === 'write' || mainCommand === 'wr') {
+                    appendToTerminal('Building configuration...'); appendToTerminal('[OK]');
+                    deviceState.runningConfig.startupConfig = JSON.parse(JSON.stringify(deviceState.runningConfig));
+                }
+                else if (mainCommand === 'show' || mainCommand === 'sh') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); }
+                    else if (args[1] === 'run' || args[1] === 'running-config') {
+                        appendToTerminal(`hostname ${deviceState.runningConfig.hostname}`);
+                        if (deviceState.runningConfig.lldp && deviceState.runningConfig.lldp.enabled) appendToTerminal('lldp run');
+                        Object.keys(deviceState.runningConfig.security.users).forEach(u => {
+                            const usr = deviceState.runningConfig.security.users[u];
+                            if(usr.algorithm === 'scrypt') appendToTerminal(`username ${u} privilege ${usr.privilege} algorithm-type scrypt secret ${usr.password}`);
+                            else appendToTerminal(`username ${u} privilege ${usr.privilege} password ${usr.password}`);
+                        });
+                        Object.keys(deviceState.runningConfig.interfaces).forEach(i => {
+                             const intf = deviceState.runningConfig.interfaces[i];
+                             appendToTerminal(`interface ${i}`);
+                             if(intf.switchport && intf.switchport.access_vlan) appendToTerminal(` switchport access vlan ${intf.switchport.access_vlan}`);
+                             if(intf.ip) appendToTerminal(` ip address ${intf.ip} ${intf.mask}`);
+                             if(intf.ipv6) appendToTerminal(` ipv6 address ${intf.ipv6}`);
+                             if (deviceState.runningConfig.lldp && deviceState.runningConfig.lldp.interfaces && deviceState.runningConfig.lldp.interfaces[i]) {
+                                 if (deviceState.runningConfig.lldp.interfaces[i].transmit === false) appendToTerminal(' no lldp transmit');
+                                 if (deviceState.runningConfig.lldp.interfaces[i].receive === false) appendToTerminal(' no lldp receive');
+                             }
+                             if(intf.status === 'shutdown') appendToTerminal(' shutdown');
+                        });
+                        appendToTerminal('end');
+                    } else if (args[1] === 'vlan') {
+                        appendToTerminal('VLAN Name                             Status    Ports');
+                        Object.keys(deviceState.runningConfig.vlans).forEach(id => appendToTerminal(`${id.padEnd(4)} ${deviceState.runningConfig.vlans[id].name}`));
+                    } else if (args[1] === 'lldp' || args[1] === 'cdp') {
+                        appendToTerminal('% Function not fully simulated in show command.');
+                    } 
+                    else if (args[1] === 'ip' && (args[2] === 'interface' || args[2] === 'int') && (args[3] === 'brief' || args[3] === 'br')) {
+                        appendToTerminal('Interface              IP-Address      OK? Method Status                Protocol');
+                        Object.keys(deviceState.runningConfig.interfaces).forEach(i => {
+                            const intf = deviceState.runningConfig.interfaces[i];
+                            const ip = intf.ip || 'unassigned';
+                            const method = intf.ip ? 'manual' : 'unset ';
+                            const status = intf.status === 'shutdown' ? 'administratively down' : 'up';
+                            const protocol = intf.status === 'shutdown' ? 'down' : 'up';
+                            appendToTerminal(`${i.padEnd(22)} ${ip.padEnd(15)} YES ${method} ${status.padEnd(21)} ${protocol}`);
+                        });
+                    }
+                    else if (args[1] === 'ip' && args[2] === 'nat') {
+                        if (args.length < 4) {
+                            appendToTerminal('% Incomplete command.');
+                        } else if (args[3].startsWith('trans')) { 
+                            appendToTerminal('Pro Inside global      Inside local       Outside local      Outside global');
+                            if (deviceState.runningConfig.nat && (deviceState.runningConfig.nat.insideSourceList || deviceState.runningConfig.nat.interfaceOverload)) {
+                                appendToTerminal('icmp 209.165.200.225:1234 192.168.1.10:1234 10.200.220.6:1234  10.200.220.6:1234');
+                            }
+                        } else {
+                            showInvalidMarker(rawVal, args, 3);
+                        }
+                    } 
+                    else { showInvalidMarker(rawVal, args, 1); }
+                }
+                else if (mainCommand === 'ping' || mainCommand === 'traceroute') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); }
+                    else {
+                        if (!deviceState.runningConfig.logs) {
+                            deviceState.runningConfig.logs = [];
+                        }
+                        deviceState.runningConfig.logs.push({ command: mainCommand, target: args[1], timestamp: Date.now() });
+                        
+                        appendToTerminal('Type escape sequence to abort.');
+                        if (mainCommand === 'ping') {
+                            appendToTerminal(`Sending 5, 100-byte ICMP Echos to ${args[1]}, timeout is 2 seconds:`);
+                            appendToTerminal('!!!!!');
+                            appendToTerminal('Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms');
+                        } else {
+                            appendToTerminal(`Tracing the route to ${args[1]}`);
+                            appendToTerminal(`  1 ${args[1]} 10 msec 10 msec 10 msec`);
+                        }
+
+                        if (args[1] === '209.165.200.224' || args[1] === '10.200.220.6') {
+                            window.parent.postMessage({ type: mainCommand === 'ping' ? 'PING_CHECK' : 'TRACEROUTE_CHECK', targetIp: args[1], sourceDeviceName: deviceState.hostname, currentState: JSON.parse(JSON.stringify(deviceState)) }, '*');
+                        }
+                    }
+                }
+                else if (mainCommand === 'ssh') handleSshCommand(args);
+                else showInvalidMarker(rawVal, args, 0);
+                updatePrompt();
+            }
+
+            function processRouterModeCommand(mainCommand, args, rawVal) {
+                const processId = deviceState.currentRouterProcess;
+                if (!deviceState.runningConfig.routing.ospf[processId]) deviceState.runningConfig.routing.ospf[processId] = { networks: [] };
+                
+                if (mainCommand === 'router-id') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                    deviceState.runningConfig.routing.ospf[processId].routerId = args[1];
+                } else if (mainCommand === 'network') {
+                    if (args.length < 5 || args[3].toLowerCase() !== 'area') { showInvalidMarker(rawVal, args, args.length < 5 ? 3 : 3); return; }
+                    if (!deviceState.runningConfig.routing.ospf[processId].networks) {
+                        deviceState.runningConfig.routing.ospf[processId].networks = [];
+                    }
+                    const exists = deviceState.runningConfig.routing.ospf[processId].networks.some(
+                        n => n.ip === args[1] && n.wildcard === args[2] && n.area === args[4]
+                    );
+                    if (!exists) {
+                        deviceState.runningConfig.routing.ospf[processId].networks.push({ ip: args[1], wildcard: args[2], area: args[4] });
+                    }
+                } else if (mainCommand === 'exit') {
+                    deviceState.mode = deviceState.configStack.pop() || 'config';
+                    updatePrompt();
+                } else if (mainCommand === 'end') {
+                    deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt();
+                } else {
+                    showInvalidMarker(rawVal, args, 0);
+                }
+            }
+
+            function processConfigModeCommand(mainCommand, args, rawVal) {
+                switch (mainCommand) {
+                    case 'hostname': 
+                        if(args[1]) { deviceState.hostname = args[1]; deviceState.runningConfig.hostname = args[1]; updatePrompt(); }
+                        else { appendToTerminal('% Incomplete command.'); }
+                        break;
+                    case 'router':
+                        if (args[1] === 'ospf') {
+                            if (args.length < 3) { appendToTerminal('% Incomplete command.'); break; }
+                            const processId = args[2];
+                            deviceState.mode = 'router';
+                            deviceState.configStack.push('config');
+                            deviceState.currentRouterProcess = processId;
+                            if (!deviceState.runningConfig.routing) deviceState.runningConfig.routing = { staticRoutes: [], ospf: {} };
+                            if (!deviceState.runningConfig.routing.ospf) deviceState.runningConfig.routing.ospf = {};
+                            if (!deviceState.runningConfig.routing.ospf[processId]) deviceState.runningConfig.routing.ospf[processId] = { networks: [] };
+                            updatePrompt();
+                        } else { showInvalidMarker(rawVal, args, 1); }
+                        break;
+                    case 'int': case 'interface':
+                        if (args.length < 2) { appendToTerminal('% Incomplete command.'); break; }
+                        
+                        const validTypesRegex = /^(Ethernet|FastEthernet|GigabitEthernet|Serial|TenGigabitEthernet|Vlan|Loopback|Tunnel|Port-channel)/i;
+
+                        if (args[1] === 'range') {
+                            if (args.length < 3) { appendToTerminal('% Incomplete command.'); break; }
+                            const targets = parseInterfaceRange(args.slice(2).join(' '));
+                            
+                            if (targets.length === 0) { showInvalidMarker(rawVal, args, 2); break; }
+
+                            const invalidFormat = targets.find(t => !validTypesRegex.test(t));
+                            if (invalidFormat) { showInvalidMarker(rawVal, args, 2); break; }
+
+                            const invalidPorts = targets.filter(t => physicalPortRegex.test(t) && !deviceState.runningConfig.interfaces[t]);
+                            if (invalidPorts.length > 0) { showInvalidMarker(rawVal, args, 2); break; }
+                            
+                            targets.forEach(n => { if(!deviceState.runningConfig.interfaces[n]) deviceState.runningConfig.interfaces[n] = {}; });
+                            deviceState.mode = 'interface-range'; deviceState.configStack.push('config'); deviceState.currentInterfaceRange = targets;
+                        } else {
+                            const name = normalizeInterfaceName(args.slice(1).join(' '));
+                            
+                            if (!validTypesRegex.test(name)) { showInvalidMarker(rawVal, args, 1); break; }
+
+                            if (physicalPortRegex.test(name)) {
+                                if (!deviceState.runningConfig.interfaces[name]) { showInvalidMarker(rawVal, args, 1); break; }
+                            } else {
+                                if(!deviceState.runningConfig.interfaces[name]) deviceState.runningConfig.interfaces[name] = {};
+                            }
+                            deviceState.mode = 'interface'; deviceState.configStack.push('config'); deviceState.currentInterface = name;
+                        }
+                        updatePrompt();
+                        break;
+                    case 'username': { 
+                        if (args.length < 4) { appendToTerminal('% Incomplete command.'); break; }
+                        const arg2 = args[2] ? args[2].toLowerCase() : '';
+                        const arg4 = args[4] ? args[4].toLowerCase() : '';
+                        const arg6 = args[6] ? args[6].toLowerCase() : '';
+                        if (args.length >= 8 && arg2 === 'privilege' && arg4 === 'algorithm-type' && arg6 === 'secret') {
+                            deviceState.runningConfig.security.users[args[1]] = { privilege: parseInt(args[3]), password: args[7], algorithm: args[5].toLowerCase() };
+                        } else if (args.length >= 6 && arg2 === 'privilege' && arg4 === 'secret') {
+                            deviceState.runningConfig.security.users[args[1]] = { privilege: parseInt(args[3]), password: args[5], algorithm: 'md5' };
+                        } else if (args.length >= 6 && arg2 === 'privilege' && arg4 === 'password') {
+                            deviceState.runningConfig.security.users[args[1]] = { privilege: parseInt(args[3]), password: args[5], algorithm: 'clear' };
+                        } else { showInvalidMarker(rawVal, args, 1); }
+                        break;
+                    }
+                    case 'vlan':
+                        if (args[1]) {
+                            // ▼ 修正: vlan指定の文字種制限（数字、カンマ、ハイフンのみ許可） ▼
+                            if (!/^[\d,-]+$/.test(args[1])) { showInvalidMarker(rawVal, args, 1); break; }
+                            deviceState.mode = 'vlan'; deviceState.configStack.push('config'); deviceState.currentVlan = args[1];
+                            if (!deviceState.runningConfig.vlans[args[1]]) deviceState.runningConfig.vlans[args[1]] = { name: `VLAN${args[1]}`, status: 'active' };
+                            updatePrompt();
+                        } else { appendToTerminal('% Incomplete command.'); }
+                        break;
+                    case 'cdp': 
+                         if (args[1] === 'run') {
+                             if (!deviceState.runningConfig.cdp) deviceState.runningConfig.cdp = { enabled: true, interfaces: {} };
+                             deviceState.runningConfig.cdp.enabled = true;
+                         } else showInvalidMarker(rawVal, args, 1);
+                         break;
+                    case 'lldp':
+                         if (args[1] === 'run') {
+                             if (!deviceState.runningConfig.lldp) deviceState.runningConfig.lldp = { enabled: false, interfaces: {} };
+                             deviceState.runningConfig.lldp.enabled = true;
+                         } else showInvalidMarker(rawVal, args, 1);
+                         break;
+                    case 'no': 
+                         if (args[1] === 'cdp') {
+                             if (args[2] === 'run') {
+                                if (!deviceState.runningConfig.cdp) deviceState.runningConfig.cdp = { enabled: true, interfaces: {} };
+                                deviceState.runningConfig.cdp.enabled = false;
+                             } else showInvalidMarker(rawVal, args, 2);
+                         }
+                         else if (args[1] === 'lldp') {
+                             if (args[2] === 'run') {
+                                if (!deviceState.runningConfig.lldp) deviceState.runningConfig.lldp = { enabled: false, interfaces: {} };
+                                deviceState.runningConfig.lldp.enabled = false;
+                             } else showInvalidMarker(rawVal, args, 2);
+                         }
+                         else if (args[1] === 'logging' && args[2] === 'console') {
+                             // Tips対策
+                         }
+                         else showInvalidMarker(rawVal, args, 1);
+                         break;
+                    case 'ip':
+                        if (args.length < 2) { appendToTerminal('% Incomplete command.'); break; }
+                        if (args[1] === 'route') {
+                            if (args.length < 5) { appendToTerminal('% Incomplete command.'); break; }
+                            
+                            const isValidIPv4 = (ipStr) => {
+                                const parts = ipStr.split('.');
+                                if (parts.length !== 4) return false;
+                                return parts.every(p => p !== '' && !isNaN(p) && parseInt(p) >= 0 && parseInt(p) <= 255);
+                            };
+
+                            if (!isValidIPv4(args[2])) { showInvalidMarker(rawVal, args, 2); break; }
+                            if (!isValidIPv4(args[3])) { showInvalidMarker(rawVal, args, 3); break; }
+                            
+                            const isInterface = /^(Ethernet|FastEthernet|GigabitEthernet|Serial|TenGigabitEthernet|Vlan|Loopback|Tunnel|Port-channel|e|fa|gi|se|vl|lo|tu|po)/i.test(args[4]);
+                            if (!isInterface && !isValidIPv4(args[4])) {
+                                showInvalidMarker(rawVal, args, 4); break;
+                            }
+
+                            let distance = 1;
+                            if (args.length === 6) {
+                                if (!/^\d+$/.test(args[5]) || parseInt(args[5]) < 1 || parseInt(args[5]) > 255) {
+                                    showInvalidMarker(rawVal, args, 5); break;
+                                }
+                                distance = parseInt(args[5]);
+                            } else if (args.length >= 7) {
+                                showInvalidMarker(rawVal, args, 6); break;
+                            }
+
+                            if (!deviceState.runningConfig.routing) deviceState.runningConfig.routing = { staticRoutes: [] };
+                            deviceState.runningConfig.routing.staticRoutes.push({ destination: args[2], mask: args[3], nextHop: args[4], distance: distance });
+                        } else if (args[1] === 'nat') {
+                             if (args.length < 9) { appendToTerminal('% Incomplete command.'); break; }
+                            if (!deviceState.runningConfig.nat) deviceState.runningConfig.nat = {};
+                            deviceState.runningConfig.nat.insideSourceList = args[5]; deviceState.runningConfig.nat.interfaceOverload = normalizeInterfaceName(args[7]);
+                        } else if (args[1] === 'ssh') {
+                            if (args[2] === 'version') {
+                                if (args.length < 4) { appendToTerminal('% Incomplete command.'); break; }
+                                deviceState.runningConfig.security.sshVersion = parseInt(args[3]);
+                            } else { showInvalidMarker(rawVal, args, 2); }
+                        } else if (args[1] === 'access-list') {
+                            if (args.length < 4) { appendToTerminal('% Incomplete command.'); break; }
+                            const name = args[3];
+                            deviceState.mode = 'acl'; deviceState.configStack.push('config'); deviceState.currentAcl = name;
+                            if (!deviceState.runningConfig.acls[name]) deviceState.runningConfig.acls[name] = { type: args[2], entries: [] };
+                            updatePrompt();
+                        } else if (args[1] === 'dhcp' && args[2] === 'snooping') {
+                             if (!deviceState.runningConfig.dhcpSnooping) deviceState.runningConfig.dhcpSnooping = { enabled: false, vlans: [], verifyMac: false };
+                             if (args.length === 3) deviceState.runningConfig.dhcpSnooping.enabled = true;
+                             else if (args[3] === 'vlan') {
+                                 args[4].split(',').forEach(id => { if (!deviceState.runningConfig.dhcpSnooping.vlans.includes(id)) deviceState.runningConfig.dhcpSnooping.vlans.push(id); });
+                             } else if (args[3] === 'verify' && args[4] === 'mac-address') deviceState.runningConfig.dhcpSnooping.verifyMac = true;
+                        } else { showInvalidMarker(rawVal, args, 1); }
+                        break;
+                    case 'line':
+                        if (args[1] === 'vty') {
+                            deviceState.mode = 'line'; deviceState.configStack.push('config'); deviceState.currentLine = 'vty 0 4';
+                            if (!deviceState.runningConfig.lines['vty 0 4']) deviceState.runningConfig.lines['vty 0 4'] = { transport: { input: [] } };
+                            updatePrompt();
+                        } else { showInvalidMarker(rawVal, args, 1); }
+                        break;
+                    case 'ntp': 
+                        if (args[1] === 'server') { 
+                            if(args.length < 3) { appendToTerminal('% Incomplete command.'); break; }
+                            if (!deviceState.runningConfig.ntp) deviceState.runningConfig.ntp = {}; deviceState.runningConfig.ntp.server = args[2]; 
+                        } else { showInvalidMarker(rawVal, args, 1); }
+                        break;
+                    case 'exit': deviceState.mode = deviceState.configStack.pop() || 'privileged'; updatePrompt(); break;
+                    case 'end': deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); break;
+                    default: showInvalidMarker(rawVal, args, 0);
+                }
+            }
+
+            function processInterfaceModeCommand(mainCommand, args, rawVal) {
+                let targets = deviceState.mode === 'interface-range' ? deviceState.currentInterfaceRange : [deviceState.currentInterface];
+                if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); return; }
+                if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); return; }
+
+                for (const name of targets) {
+                    const conf = deviceState.runningConfig.interfaces[name];
+                    if (!conf) continue;
+                    if (!conf.switchport) conf.switchport = { mode: 'dynamic', access_vlan: '1' };
+                    
+                    switch (mainCommand) {
+                        case 'shutdown': 
+                        case 'shut':
+                            conf.status = 'shutdown'; break;
+                        case 'no':
+                            if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                            if (args[1] === 'shutdown' || args[1] === 'shut') {
+                                conf.status = 'up'; 
+                            }
+                            else if (args[1] === 'cdp') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] === 'enable') {
+                                    if (deviceState.runningConfig.cdp && deviceState.runningConfig.cdp.interfaces) deviceState.runningConfig.cdp.interfaces[name] = false;
+                                } else { showInvalidMarker(rawVal, args, 2); return; }
+                            }
+                            else if (args[1] === 'lldp') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] === 'transmit' || args[2] === 'receive') {
+                                    if (!deviceState.runningConfig.lldp) deviceState.runningConfig.lldp = { enabled: false, interfaces: {} };
+                                    if (!deviceState.runningConfig.lldp.interfaces) deviceState.runningConfig.lldp.interfaces = {};
+                                    if (!deviceState.runningConfig.lldp.interfaces[name]) deviceState.runningConfig.lldp.interfaces[name] = { transmit: true, receive: true };
+                                    if (args[2] === 'transmit') deviceState.runningConfig.lldp.interfaces[name].transmit = false;
+                                    else if (args[2] === 'receive') deviceState.runningConfig.lldp.interfaces[name].receive = false;
+                                } else { showInvalidMarker(rawVal, args, 2); return; }
+                            } else { showInvalidMarker(rawVal, args, 1); return; }
+                            break;
+                        case 'channel-group':
+                            if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                            // ▼ 修正: IDの数値チェック ▼
+                            if (!/^\d+$/.test(args[1])) { showInvalidMarker(rawVal, args, 1); return; }
+                            if (args[2] !== 'mode') { showInvalidMarker(rawVal, args, 2); return; }
+                            if (!['active', 'passive', 'on'].includes(args[3])) { showInvalidMarker(rawVal, args, 3); return; }
+                            if (!conf.channelGroup) conf.channelGroup = {};
+                            conf.channelGroup.id = args[1];
+                            conf.channelGroup.mode = args[3];
+                            break;
+                        case 'switchport':
+                            if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                            if (args[1] === 'mode') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (['access', 'trunk', 'dynamic'].includes(args[2])) { conf.switchport.mode = args[2]; }
+                                else { showInvalidMarker(rawVal, args, 2); return; }
+                            } else if (args[1] === 'access') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] !== 'vlan') { showInvalidMarker(rawVal, args, 2); return; } 
+                                if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                // ▼ 修正: access vlan は数値のみ許可 ▼
+                                if (!/^\d+$/.test(args[3])) { showInvalidMarker(rawVal, args, 3); return; }
+                                conf.switchport.access_vlan = args[3];
+                            } else if (args[1] === 'voice') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] !== 'vlan') { showInvalidMarker(rawVal, args, 2); return; } 
+                                if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                // ▼ 修正: voice vlan は数値のみ許可 ▼
+                                if (!/^\d+$/.test(args[3])) { showInvalidMarker(rawVal, args, 3); return; }
+                                conf.switchport.voice_vlan = args[3];
+                            } else if (args[1] === 'trunk') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] === 'encapsulation') {
+                                    if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                    if (['dot1q', 'isl'].includes(args[3])) { conf.switchport.encapsulation = args[3]; }
+                                    else { showInvalidMarker(rawVal, args, 3); return; }
+                                } else if (args[2] === 'allowed') {
+                                    if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                    let vlansStr = (args[3] === 'vlan' && args[4]) ? args[4] : (args[3] !== 'vlan' ? args[3] : '');
+                                    let targetIndex = (args[3] === 'vlan' && args[4]) ? 4 : 3;
+                                    if (vlansStr) { 
+                                        // ▼ 修正: allowed vlan の文字種制限（数字、カンマ、ハイフンのみ許可） ▼
+                                        if (!/^[\d,-]+$/.test(vlansStr)) { showInvalidMarker(rawVal, args, targetIndex); return; }
+                                        conf.switchport.allowed_vlans = vlansStr.split(','); 
+                                    }
+                                    else { appendToTerminal('% Incomplete command.'); return; }
+                                } else if (args[2] === 'native') {
+                                    if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                    if (args[3] !== 'vlan') { showInvalidMarker(rawVal, args, 3); return; }
+                                    if (args.length < 5) { appendToTerminal('% Incomplete command.'); return; }
+                                    // ▼ 修正: native vlan は数値のみ許可 ▼
+                                    if (!/^\d+$/.test(args[4])) { showInvalidMarker(rawVal, args, 4); return; }
+                                    conf.switchport.native_vlan = args[4];
+                                } else { showInvalidMarker(rawVal, args, 2); return; }
+                            } else if (args[1] === 'port-security') {
+                                if (!conf.portSecurity) conf.portSecurity = {};
+                                if (args.length === 2) { conf.portSecurity.enabled = true; }
+                                else if (args[2] === 'maximum') { conf.portSecurity.maximum = parseInt(args[3]); }
+                                else if (args[2] === 'violation') { conf.portSecurity.violation = args[3]; }
+                                else if (args[2] === 'mac-address') { conf.portSecurity.stickyMac = true; }
+                                else { showInvalidMarker(rawVal, args, 2); return; }
+                            } else { showInvalidMarker(rawVal, args, 1); return; }
+                            break;
+                        case 'cdp': 
+                             if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                             if (args[1] === 'enable') {
+                                 if (!deviceState.runningConfig.cdp) deviceState.runningConfig.cdp = { enabled: true, interfaces: {} };
+                                 deviceState.runningConfig.cdp.interfaces[name] = true; 
+                             } else { showInvalidMarker(rawVal, args, 1); return; }
+                             break;
+                        case 'lldp': 
+                             if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; } 
+                             if (args[1] === 'transmit' || args[1] === 'receive') {
+                                 if (!deviceState.runningConfig.lldp) deviceState.runningConfig.lldp = { enabled: false, interfaces: {} };
+                                 if (!deviceState.runningConfig.lldp.interfaces) deviceState.runningConfig.lldp.interfaces = {};
+                                 if (!deviceState.runningConfig.lldp.interfaces[name]) deviceState.runningConfig.lldp.interfaces[name] = { transmit: true, receive: true };
+
+                                 if (args[1] === 'transmit') deviceState.runningConfig.lldp.interfaces[name].transmit = true;
+                                 else if (args[1] === 'receive') deviceState.runningConfig.lldp.interfaces[name].receive = true;
+                             } else { showInvalidMarker(rawVal, args, 1); return; }
+                             break;
+                        case 'ip':
+                            if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                            if (args[1] === 'address' || args[1] === 'add') {
+                                if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                conf.ip = args[2]; conf.mask = args[3];
+                            }
+                            else if (args[1] === 'access-group') { if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; } if (!conf.accessGroup) conf.accessGroup = {}; conf.accessGroup[args[3]] = args[2]; }
+                            else if (args[1] === 'helper-address') { if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; } conf.ipHelper = args[2]; }
+                            else if (args[1] === 'ospf') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                if (args[2] === 'priority') {
+                                    if (args.length < 4) { appendToTerminal('% Incomplete command.'); return; }
+                                    if (!conf.ospf) conf.ospf = {};
+                                    conf.ospf.priority = parseInt(args[3]);
+                                } else {
+                                    if (args.length < 5) { appendToTerminal('% Incomplete command.'); return; }
+                                    if (args[3].toLowerCase() !== 'area') { showInvalidMarker(rawVal, args, 3); return; }
+                                    if (!conf.ospf) conf.ospf = {};
+                                    conf.ospf.processId = args[2];
+                                    conf.ospf.area = args[4];
+                                }
+                            } else { showInvalidMarker(rawVal, args, 1); return; }
+                            break;
+                        case 'ipv6':
+                            if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                            if (args[1] === 'address' || args[1] === 'add') {
+                                if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                                conf.ipv6 = args[2];
+                            } else { showInvalidMarker(rawVal, args, 1); return; }
+                            break;
+                        default: showInvalidMarker(rawVal, args, 0); return;
+                    }
+                }
+            }
+
+            function processVlanModeCommand(mainCommand, args, rawVal) {
+                if (mainCommand === 'name') {
+                    if (args.length < 2) appendToTerminal('% Incomplete command.');
+                    else deviceState.runningConfig.vlans[deviceState.currentVlan].name = args.slice(1).join(' ');
+                }
+                else if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); }
+                else if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); return; }
+                else showInvalidMarker(rawVal, args, 0);
+            }
+
+            function processAclModeCommand(mainCommand, args, rawVal) {
+                const acl = deviceState.runningConfig.acls[deviceState.currentAcl];
+                if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); return; }
+                if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); return; }
+                if (mainCommand === 'permit' || mainCommand === 'deny') {
+                    if (acl.type === 'extended' && args.length < 4) { appendToTerminal('% Incomplete command.'); return; } 
+                    else if (acl.type === 'standard' && args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                    
+                    const normalizedArgs = args.slice(1).map(arg => arg.toLowerCase() === 'www' ? '80' : arg);
+                    
+                    const entry = { action: mainCommand, raw: normalizedArgs.join(' '), sequenceNumber: acl.entries.length + 10 };
+                    acl.entries.push(entry);
+                } else if (mainCommand === 'no') { if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; } } 
+                else { showInvalidMarker(rawVal, args, 0); }
+            }
+
+            function processLineModeCommand(mainCommand, args, rawVal) {
+                if (mainCommand === 'transport') {
+                    if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                    if (args[1] !== 'input') { showInvalidMarker(rawVal, args, 1); return; }
+                    deviceState.runningConfig.lines['vty 0 4'].transport.input = args.slice(2);
+                }
+                else if (mainCommand === 'login') {
+                    if (args[1] === 'local') deviceState.runningConfig.lines['vty 0 4'].loginMethod = 'local';
+                    else showInvalidMarker(rawVal, args, 1);
+                }
+                else if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); }
+                else if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); }
+                else showInvalidMarker(rawVal, args, 0);
+            }
+
+            function processCommand(val, rawVal) {
+                if (!val) return;
+                const args = val.split(/\s+/);
+                const mainCommand = args[0].toLowerCase();
+                
+                if (deviceState.mode === 'user') processUserModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'privileged') processPrivilegedModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'config') processConfigModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'router') processRouterModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode.startsWith('interface')) processInterfaceModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'vlan') processVlanModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'acl') processAclModeCommand(mainCommand, args, rawVal);
+                else if (deviceState.mode === 'line') processLineModeCommand(mainCommand, args, rawVal);
+            }
+
+            commandInput.addEventListener('keydown', function (e) {
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+                    setTimeout(syncInputDisplay, 0); 
+                }
+                
+                if (e.key === 'Tab') { handleTabCompletion(e); return; }
+                if (e.key === '?') { handleQuestionMark(e); return; }
+                
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (commandHistory.length > 0 && historyIndex > 0) { historyIndex--; commandInput.value = commandHistory[historyIndex]; } 
+                    else if (historyIndex === -1 && commandHistory.length > 0) { historyIndex = commandHistory.length - 1; commandInput.value = commandHistory[historyIndex]; }
+                    syncInputDisplay();
+                    return;
+                }
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (historyIndex < commandHistory.length - 1) { historyIndex++; commandInput.value = commandHistory[historyIndex]; } 
+                    else { historyIndex = commandHistory.length; commandInput.value = ''; }
+                    syncInputDisplay();
+                    return;
+                }
+                if (e.key === 'Enter') {
+                    const rawVal = commandInput.value;
+                    const val = rawVal.trim();
+                    commandInput.value = '';
+                    syncInputDisplay();
+                    
+                    if (deviceState.awaitingInput) {
+                        appendToTerminal(`${promptSpan.textContent}${rawVal}`);
+                        
+                        if (deviceState.awaitingInput === 'ospf_clear') {
+                            if (val.toLowerCase() === 'y' || val.toLowerCase() === 'yes') {
+                                if (!deviceState.runningConfig.logs) deviceState.runningConfig.logs = [];
+                                deviceState.runningConfig.logs.push({ command: 'clear', target: 'ip ospf process', raw: 'clear ip ospf process', timestamp: Date.now() });
+                                appendToTerminal('OSPF processes reset');
+                            }
+                            deviceState.awaitingInput = null;
+                            updatePrompt();
+                            return;
+                        }
+                        
+                        if (deviceState.awaitingInput === 'copy_run_start') {
+                            appendToTerminal('Building configuration...'); 
+                            appendToTerminal('[OK]');
+                            deviceState.runningConfig.startupConfig = JSON.parse(JSON.stringify(deviceState.runningConfig));
+                            deviceState.awaitingInput = null;
+                            updatePrompt();
+                            return; 
+                        }
+                    } else {
+                        appendToTerminal(`${promptSpan.textContent}${rawVal}`);
+                        if (val) { 
+                            commandHistory.push(val); 
+                            historyIndex = commandHistory.length; 
+                            deviceState.commandHistory = [...commandHistory]; 
+                            processCommand(val, rawVal);
+                        }
+                    }
+                }
+            });
+
+            switchModeBtn.addEventListener('click', () => switchToDeviceMode('switch'));
+            routerModeBtn.addEventListener('click', () => switchToDeviceMode('router'));
+            
+            window.addEventListener('message', function (e) {
+                const msg = e.data;
+                if (!msg || !msg.type) return;
+                switch (msg.type) {
+                    case 'GET_STATE': window.parent.postMessage({ type: 'STATE_RESPONSE', payload: JSON.parse(JSON.stringify(deviceState)) }, '*'); break;
+                    case 'LOAD_STATE':
+                         if (msg.payload) {
+                            if (msg.deviceType && msg.deviceType !== deviceType) {
+                                deviceType = msg.deviceType;
+                            }
+                            
+                            const baseState = JSON.parse(JSON.stringify(deviceType === 'switch' ? initialSwitchState : initialRouterState));
+                            deviceState = Object.assign(baseState, msg.payload);
+                            
+                            if (!deviceState.screenLog) deviceState.screenLog = [];
+                            if (!deviceState.commandHistory) deviceState.commandHistory = [];
+                            
+                            commandHistory = [...deviceState.commandHistory];
+                            historyIndex = commandHistory.length;
+
+                            if (!isInitialized) {
+                                initializeEngine();
+                            } else {
+                                renderTerminal();
+                                updatePrompt();
+                            }
+                         }
+                         break;
+                    case 'RESET_REQUEST': window.parent.postMessage({ type: 'RESET_REQUEST' }, '*'); break;
+                    case 'RESET_CONFIRMED': onResetConfirmed(); break;
+                }
+            });
+            window.parent.postMessage({ type: 'ENGINE_READY' }, '*');
+            
+            if (paramHostname || paramType) {
+                initializeEngine();
+            }
+        });
+    </script>
+</body>
+</html>
