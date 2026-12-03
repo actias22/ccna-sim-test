@@ -664,7 +664,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
 
 `HQ(config)#ip route 0.0.0.0 0.0.0.0 10.0.23.1`,
 
-`Branch(config)#ip route 0.0.0.0 0.0.0.0 10.0.44.1`
+`Branch(config)#ip route 0.0.0.0 0.0.0.0 10.0.22.1`
     ],
     devices: [
       { name: "DH", type: "router", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2"] },
@@ -687,7 +687,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
       { 
         device: "Branch", 
         path: "runningConfig", 
-        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '0.0.0.0' && r.mask === '0.0.0.0' && r.nextHop === '10.0.44.1'), 
+        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '0.0.0.0' && r.mask === '0.0.0.0' && r.nextHop === '10.0.22.1'), 
         message: "Branch: インターネットへの最小ホップのデフォルトルート（10.0.44.1）が正しく設定されていません" 
       },
       { device: "DH", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "DH: 設定が保存されていません (copy run start を実行してください)" },
@@ -722,8 +722,8 @@ SW-2(config-if-range)# channel-group 12 mode passive`
 `SQL(config)#ip route 10.10.44.2 255.255.255.255 10.10.54.1
 SQL(config)#ip route 10.10.44.2 255.255.255.255 10.10.10.1 10`,
 
-`OAK(config)#ip route 209.165.202.129 255.255.255.255 10.10.54.2
-OAK(config)#ip route 209.165.202.129 255.255.255.255 10.10.10.2 10`
+`OAK(config)#ip route 10.10.54.2 255.255.255.255 10.10.54.2
+OAK(config)#ip route 10.10.54.2 255.255.255.255 10.10.10.2 10`
     ],
     devices: [
       { name: "SJC", type: "router", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2"] },
@@ -755,13 +755,13 @@ OAK(config)#ip route 209.165.202.129 255.255.255.255 10.10.10.2 10`
       { 
         device: "OAK", 
         path: "runningConfig", 
-        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '209.165.202.129' && r.mask === '255.255.255.255' && r.nextHop === '10.10.54.2' && (r.distance === 1 || r.distance === undefined)), 
+        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '10.10.54.2' && r.mask === '255.255.255.255' && r.nextHop === '10.10.54.2' && (r.distance === 1 || r.distance === undefined)), 
         message: "OAK: Webサーバへのプライマリホストルート（10.10.54.2）が正しく設定されていません" 
       },
       { 
         device: "OAK", 
         path: "runningConfig", 
-        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '209.165.202.129' && r.mask === '255.255.255.255' && r.nextHop === '10.10.10.2' && r.distance === 10), 
+        condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '10.10.54.2' && r.mask === '255.255.255.255' && r.nextHop === '10.10.10.2' && r.distance === 10), 
         message: "OAK: Webサーバへの浮動バックアップホストルート（10.10.10.2、AD: 10）が正しく設定されていません" 
       },
       // 保存の判定
