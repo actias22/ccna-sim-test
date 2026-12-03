@@ -1321,11 +1321,38 @@
                     case 'RESET_CONFIRMED': onResetConfirmed(); break;
                 }
             });
-            window.parent.postMessage({ type: 'ENGINE_READY' }, '*');
-            
+
+            // ▼ 修正：初期化が完了するまで ENGINE_READY をリトライ送信する ▼
+            function notifyEngineReady() {
+                if (!isInitialized) {
+                    window.parent.postMessage({ type: 'ENGINE_READY' }, '*');
+                }
+            }
+
             if (paramHostname || paramType) {
                 initializeEngine();
             }
+
+            // 初回送信
+            notifyEngineReady();
+
+            // 初期化完了まで300msごとに再送（最大10秒でタイムアウト停止）
+            let retryCount = 0;
+            const readyInterval = setInterval(() => {
+                if (isInitialized || retryCount >= 33) {
+                    clearInterval(readyInterval);
+                    return;
+                }
+                notifyEngineReady();
+                retryCount++;
+            }, 300);
+
+            // バックグラウンドタブからアクティブになった瞬間にも未初期化なら再送
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && !isInitialized) {
+                    notifyEngineReady();
+                }
+            });
         });
     </script>
 </body>
