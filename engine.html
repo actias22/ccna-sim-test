@@ -534,6 +534,8 @@
                     candidates = ['dot1q'];
                 } else if (words.length === 4 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'allowed') {
                     candidates = ['vlan'];
+                } else if (words.length === 5 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'allowed' && words[3] === 'vlan') {
+                    candidates = ['all'];
                 } else if (words.length === 4 && words[0] === 'switchport' && words[1] === 'trunk' && words[2] === 'native') {
                     candidates = ['vlan'];
                 } else if (words.length === 2 && words[0] === 'channel-group') {
@@ -1087,9 +1089,13 @@
                                     let vlansStr = (args[3] === 'vlan' && args[4]) ? args[4] : (args[3] !== 'vlan' ? args[3] : '');
                                     let targetIndex = (args[3] === 'vlan' && args[4]) ? 4 : 3;
                                     if (vlansStr) { 
-                                        // ▼ 修正: allowed vlan の文字種制限（数字、カンマ、ハイフンのみ許可） ▼
-                                        if (!/^[\d,-]+$/.test(vlansStr)) { showInvalidMarker(rawVal, args, targetIndex); return; }
-                                        conf.switchport.allowed_vlans = vlansStr.split(','); 
+                                        // ▼ 修正: allowed vlan で 'all' または数字、カンマ、ハイフンを許可 ▼
+                                        if (vlansStr.toLowerCase() === 'all') {
+                                            conf.switchport.allowed_vlans = ['all'];
+                                        } else {
+                                            if (!/^[\d,-]+$/.test(vlansStr)) { showInvalidMarker(rawVal, args, targetIndex); return; }
+                                            conf.switchport.allowed_vlans = vlansStr.split(','); 
+                                        }
                                     }
                                     else { appendToTerminal('% Incomplete command.'); return; }
                                 } else if (args[2] === 'native') {
