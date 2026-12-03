@@ -534,7 +534,7 @@ SW-1(config-if)#no cdp enable`
   // -------------------------------------------------------------
   {
     id: "new_q8",
-    title: "【新】問題⑥　※変更有",
+    title: "【新】問題⑥ ※変更有",
     image: "img/new_q8.png",
     description: `
       <div class="task-section">
@@ -544,7 +544,7 @@ SW-1(config-if)#no cdp enable`
     `,
     tasks: [
       "1. SW-1とSW-2のスイッチポートe0/0とe0/1を802.1qトランキング用に設定し、すべてのVLANを許可する",
-      "2. SW-1とSW-2のe0/0およびe0/1のスイッチ間リンクをネイティブVLAN35を使用するように設定します。",
+      "2. SW-1とSW-2のe0/2のスイッチ間リンクをネイティブVLAN35を使用するように設定します。",
       "3. SW-1とSW-2のスイッチポートe0/0とe0/1をリンクアグリゲーション用に設定する。SW-1はLACPを直ちにネゴシエートし、SW-2はLACP要求にのみ応答する必要がある。"
     ],
     // ▼ 練習モード用の解答と解説 ▼
@@ -554,32 +554,41 @@ SW-1、SW-2(config-if-range)# switchport trunk encapsulation dot1q
 SW-1、SW-2(config-if-range)# switchport mode trunk
 SW-1、SW-2(config-if-range)# exit`,
 
-`SW-1、SW-2 (config)# no logging console
-SW-1、SW-2 (config)# int range e0/0 - 1　
-SW-1、SW-2(config-if-range)# switchport trunk native vlan 35
+`SW-1(config)# no logging console
+SW-1(config)# int e0/2
+SW-1(config-if)# switchport trunk encapsulation dot1q
+SW-1(config-if)# switchport mode trunk
+SW-1(config-if)# switchport trunk native vlan 35
+
+SW-2(config)# no logging console
+SW-2(config)# int e0/2
+SW-2(config-if)# switchport trunk encapsulation dot1q
+SW-2(config-if)# switchport mode trunk
+SW-2(config-if)# switchport trunk native vlan 35
 
 【解説】
 no logging consoleコマンドはログの出力を停止するコマンドです。
 ネイティブVLANの設定変更を行うと、対向スイッチとのネイティブVLAN不一致でログ大量に出力されコマンドの実行がしにくくなるので無効化することでコマンドをスムーズに実行できるようになります。`,
 
-`SW-1(config)# int range e0/0 - 1　※他のタスクでインターフェースに入っている場合は不要
+`SW-1(config)# int range e0/0 - 1
 SW-1(config-if-range)# channel-group 12 mode active
 
-SW-2(config)# int range e0/0 - 1　※他のタスクでインターフェースに入っている場合は不要
+SW-2(config)# int range e0/0 - 1
 SW-2(config-if-range)# channel-group 12 mode passive`
     ],
     devices: [
-      { name: "SW-1", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1"] },
-      { name: "SW-2", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1"] }
+      { name: "SW-1", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2"] },
+      { name: "SW-2", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2"] }
     ],
     validations: [
       // SW-1
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/0.switchport.encapsulation", expected: "dot1q", message: "SW-1: E0/0 の trunk encapsulation が dot1q ではありません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/0.switchport.mode", expected: "trunk", message: "SW-1: E0/0 が trunk モードではありません" },
-      { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/0.switchport.native_vlan", expected: "35", message: "SW-1: E0/0 の native vlan が 35 に設定されていません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/1.switchport.encapsulation", expected: "dot1q", message: "SW-1: E0/1 の trunk encapsulation が dot1q ではありません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "trunk", message: "SW-1: E0/1 が trunk モードではありません" },
-      { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/1.switchport.native_vlan", expected: "35", message: "SW-1: E0/1 の native vlan が 35 に設定されていません" },
+      { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/2.switchport.encapsulation", expected: "dot1q", message: "SW-1: E0/2 の trunk encapsulation が dot1q ではありません" },
+      { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/2.switchport.mode", expected: "trunk", message: "SW-1: E0/2 が trunk モードではありません" },
+      { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/2.switchport.native_vlan", expected: "35", message: "SW-1: E0/2 の native vlan が 35 に設定されていません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.id", expected: "12", message: "SW-1: E0/0 に channel-group 12 が設定されていません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.mode", expected: "active", message: "SW-1: E0/0 の channel-group mode が active ではありません" },
       { device: "SW-1", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.id", expected: "12", message: "SW-1: E0/1 に channel-group 12 が設定されていません" },
@@ -587,10 +596,11 @@ SW-2(config-if-range)# channel-group 12 mode passive`
       // SW-2
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/0.switchport.encapsulation", expected: "dot1q", message: "SW-2: E0/0 の trunk encapsulation が dot1q ではありません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/0.switchport.mode", expected: "trunk", message: "SW-2: E0/0 が trunk モードではありません" },
-      { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/0.switchport.native_vlan", expected: "35", message: "SW-2: E0/0 の native vlan が 35 に設定されていません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/1.switchport.encapsulation", expected: "dot1q", message: "SW-2: E0/1 の trunk encapsulation が dot1q ではありません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "trunk", message: "SW-2: E0/1 が trunk モードではありません" },
-      { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/1.switchport.native_vlan", expected: "35", message: "SW-2: E0/1 の native vlan が 35 に設定されていません" },
+      { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/2.switchport.encapsulation", expected: "dot1q", message: "SW-2: E0/2 の trunk encapsulation が dot1q ではありません" },
+      { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/2.switchport.mode", expected: "trunk", message: "SW-2: E0/2 が trunk モードではありません" },
+      { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/2.switchport.native_vlan", expected: "35", message: "SW-2: E0/2 の native vlan が 35 に設定されていません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.id", expected: "12", message: "SW-2: E0/0 に channel-group 12 が設定されていません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.mode", expected: "passive", message: "SW-2: E0/0 の channel-group mode が passive ではありません" },
       { device: "SW-2", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.id", expected: "12", message: "SW-2: E0/1 に channel-group 12 が設定されていません" },
