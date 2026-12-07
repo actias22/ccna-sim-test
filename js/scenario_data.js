@@ -340,7 +340,7 @@ R2（最後のホストIP）： 2001:db8:12::13/126`
   // -------------------------------------------------------------
   {
     id: "new_q5",
-    title: "【新】問題④　※変更有",
+    title: "【新】問題④ ※変更有",
     image: "img/new_q5.png",
     description: `
       <div class="task-section">
@@ -349,9 +349,9 @@ R2（最後のホストIP）： 2001:db8:12::13/126`
       </div>
     `,
     tasks: [
-      "IEEE 標準フレームタグ付け方式を使用して、ポートEO/0とE0/1 上でSW1 と SW2間のトランクを設定します。<br>またVLAN1,12,22のみが通信出来るように設定します",
+      "IEEE 標準フレームタグ付け方式を使用して、ポートE0/0とE0/1 上でSW1 と SW2間のトランクを設定します。<br>またVLAN1,12,22のみが通信出来るように設定します",
       "vlan12,22を許可するようにSW1のe0/2を設定します",
-      "Sw1とSw2でLACPを設定します。<br>E0/0とEO/1を単一の論理リンクに統合し、トランク構成はそのまま維持します。<br>リンクに番号12を割り当てます。<br>両方のリンクでネゴシエーションを行う必要があります。"
+      "Sw1とSw2でLACPを設定します。<br>E0/0とE0/1を単一の論理リンクに統合し、トランク構成はそのまま維持します。<br>リンクに番号12を割り当てます。<br>両方のリンクでネゴシエーションを行う必要があります。"
     ],
     // ▼ 練習モード用の解答を追加 ▼
     answers: [
@@ -365,7 +365,7 @@ Sw1(config-if)#switchport trunk encapsulation dot1q
 Sw1(config-if)#switchport mode trunk
 Sw1(config-if)#switchport trunk allowed vlan 12,22`,
 
-`Sw1,Sw2(config)#interface range e0/0 - 1　※タスク１でインターフェースに入っている場合は不要です。
+`Sw1,Sw2(config)#interface range e0/0 - 1 ※タスク１でインターフェースに入っている場合は不要です。
 Sw1,Sw2(config-if-range)#channel-group 12 mode active`
     ],
     devices: [
@@ -373,19 +373,40 @@ Sw1,Sw2(config-if-range)#channel-group 12 mode active`
       { name: "Sw2", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2"] }
     ],
     validations: [
+      // Sw1: E0/0
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.switchport.encapsulation", expected: "dot1q", message: "Sw1: E0/0 のトランクカプセル化が dot1q ではありません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.switchport.mode", expected: "trunk", message: "Sw1: E0/0 が trunk モードではありません" },
-      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.switchport.allowed_vlans", match: "containsAll", expected: ["1", "12", "22"], message: "Sw1: E0/0 で VLAN 1, 12, 22 が許可されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.switchport.allowed_vlans", condition: (val) => Array.isArray(val) && val.length === 3 && ["1", "12", "22"].every(v => val.includes(v)), message: "Sw1: E0/0 で VLAN 1, 12, 22 のみが許可されていません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.id", expected: "12", message: "Sw1: E0/0 が channel-group 12 に設定されていません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.mode", expected: "active", message: "Sw1: E0/0 の LACPモード が active ではありません" },
-      
-      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.switchport.encapsulation", expected: "dot1q", message: "Sw2: E0/0 のトランクカプセル化が dot1q ではありません" },
-      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.mode", expected: "active", message: "Sw2: E0/0 の LACPモード が active ではありません" },
-      
+
+      // Sw1: E0/1
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.encapsulation", expected: "dot1q", message: "Sw1: E0/1 のトランクカプセル化が dot1q ではありません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "trunk", message: "Sw1: E0/1 が trunk モードではありません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.allowed_vlans", condition: (val) => Array.isArray(val) && val.length === 3 && ["1", "12", "22"].every(v => val.includes(v)), message: "Sw1: E0/1 で VLAN 1, 12, 22 のみが許可されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.id", expected: "12", message: "Sw1: E0/1 が channel-group 12 に設定されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.mode", expected: "active", message: "Sw1: E0/1 の LACPモード が active ではありません" },
+
+      // Sw1: E0/2
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.encapsulation", expected: "dot1q", message: "Sw1: E0/2 のトランクカプセル化が dot1q ではありません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.mode", expected: "trunk", message: "Sw1: E0/2 が trunk モードではありません" },
-      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.allowed_vlans", match: "containsAll", expected: ["12", "22"], message: "Sw1: E0/2 で VLAN 12, 22 が許可されていません" },
-      
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.allowed_vlans", condition: (val) => Array.isArray(val) && val.length === 2 && ["12", "22"].every(v => val.includes(v)), message: "Sw1: E0/2 で VLAN 12, 22 のみが許可されていません" },
+
+      // Sw2: E0/0
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.switchport.encapsulation", expected: "dot1q", message: "Sw2: E0/0 のトランクカプセル化が dot1q ではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.switchport.mode", expected: "trunk", message: "Sw2: E0/0 が trunk モードではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.switchport.allowed_vlans", condition: (val) => Array.isArray(val) && val.length === 3 && ["1", "12", "22"].every(v => val.includes(v)), message: "Sw2: E0/0 で VLAN 1, 12, 22 のみが許可されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.id", expected: "12", message: "Sw2: E0/0 が channel-group 12 に設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/0.channelGroup.mode", expected: "active", message: "Sw2: E0/0 の LACPモード が active ではありません" },
+
+      // Sw2: E0/1
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.encapsulation", expected: "dot1q", message: "Sw2: E0/1 のトランクカプセル化が dot1q ではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "trunk", message: "Sw2: E0/1 が trunk モードではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.allowed_vlans", condition: (val) => Array.isArray(val) && val.length === 3 && ["1", "12", "22"].every(v => val.includes(v)), message: "Sw2: E0/1 で VLAN 1, 12, 22 のみが許可されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.id", expected: "12", message: "Sw2: E0/1 が channel-group 12 に設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.channelGroup.mode", expected: "active", message: "Sw2: E0/1 の LACPモード が active ではありません" },
+
+      // 保存チェック
       { device: "Sw1", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "Sw1: 設定が保存されていません (copy run start を実行してください)" },
       { device: "Sw2", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "Sw2: 設定が保存されていません (copy run start を実行してください)" }
     ]
