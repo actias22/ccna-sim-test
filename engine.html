@@ -415,9 +415,9 @@
                 'user': ['enable', 'ping', 'traceroute', 'ssh', 'show', 'exit'],
                 'privileged': ['auto', 'clear', 'clock', 'configure', 'connect', 'copy', 'debug', 'delete', 'dir', 'disable', 'disconnect', 'enable', 'erase', 'exit', 'logout', 'mkdir', 'more', 'no', 'ping', 'reload', 'resume', 'rmdir', 'send', 'setup', 'show', 'ssh', 'telnet', 'terminal', 'traceroute', 'undebug', 'vlan', 'write'],
                 'config': ['aaa', 'access-list', 'banner', 'bba-group', 'boot', 'cdp', 'class-map', 'clock', 'config-register', 'crypto', 'default', 'do', 'dot11', 'enable', 'end', 'exit', 'flow', 'hostname', 'interface', 'ip', 'ipv6', 'key', 'line', 'lldp', 'logging', 'login', 'mac', 'mac-address-table', 'mls', 'monitor', 'no', 'ntp', 'parameter-map', 'parser', 'policy-map', 'port-channel', 'priority-list', 'privilege', 'queue-list','route-map', 'router', 'sdm', 'secure', 'security', 'service', 'snmp-server', 'spanning-tree', 'tacacs-server', 'username', 'vlan', 'vpdn', 'vpdn-group', 'vtp', 'zone', 'zone-pair'],
-                'interface': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
-                'interface-range': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
-                'vlan': ['name', 'remote-span', 'exit', 'end', 'no'],
+                'interface': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'interface', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
+                'interface-range': ['arp', 'bandwidth', 'cdp', 'channel-group', 'channel-protocol', 'crypto', 'custom-queue-list', 'delay', 'description', 'duplex', 'end', 'exit', 'fair-queue', 'hold-queue', 'interface', 'ip', 'ipv6', 'lldp', 'mac-address', 'mdix', 'mls', 'mtu', 'no', 'power', 'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'shutdown', 'spanning-tree', 'speed', 'standby', 'storm-control', 'switchport', 'tx-ring-limit', 'zone-member'],
+                'vlan': ['name', 'remote-span', 'vlan', 'exit', 'end', 'no'],
                 'line': ['transport', 'login', 'password', 'exit', 'end', 'no'],
                 'acl': ['permit', 'deny', 'remark', 'no', 'exit', 'end'],
                 'router': ['area', 'auto-cost', 'default-information', 'distance', 'end', 'exit', 'log-adjacency-changes', 'neighbor', 'network', 'no', 'passive-interface', 'redistribute', 'router-id']
@@ -1017,6 +1017,44 @@
                 if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); return; }
                 if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); return; }
 
+                // ▼ 追加: インターフェースモードから直接別のインターフェースへ移行 ▼
+                if (mainCommand === 'int' || mainCommand === 'interface') {
+                    if (args.length < 2) { appendToTerminal('% Incomplete command.'); return; }
+                    
+                    const validTypesRegex = /^(Ethernet|FastEthernet|GigabitEthernet|Serial|TenGigabitEthernet|Vlan|Loopback|Tunnel|Port-channel)/i;
+
+                    if (args[1] === 'range') {
+                        if (args.length < 3) { appendToTerminal('% Incomplete command.'); return; }
+                        const newTargets = parseInterfaceRange(args.slice(2).join(' '));
+                        
+                        if (newTargets.length === 0) { showInvalidMarker(rawVal, args, 2); return; }
+
+                        const invalidFormat = newTargets.find(t => !validTypesRegex.test(t));
+                        if (invalidFormat) { showInvalidMarker(rawVal, args, 2); return; }
+
+                        const invalidPorts = newTargets.filter(t => physicalPortRegex.test(t) && !deviceState.runningConfig.interfaces[t]);
+                        if (invalidPorts.length > 0) { showInvalidMarker(rawVal, args, 2); return; }
+                        
+                        newTargets.forEach(n => { if(!deviceState.runningConfig.interfaces[n]) deviceState.runningConfig.interfaces[n] = {}; });
+                        deviceState.mode = 'interface-range';
+                        deviceState.currentInterfaceRange = newTargets;
+                    } else {
+                        const name = normalizeInterfaceName(args.slice(1).join(' '));
+                        
+                        if (!validTypesRegex.test(name)) { showInvalidMarker(rawVal, args, 1); return; }
+
+                        if (physicalPortRegex.test(name)) {
+                            if (!deviceState.runningConfig.interfaces[name]) { showInvalidMarker(rawVal, args, 1); return; }
+                        } else {
+                            if(!deviceState.runningConfig.interfaces[name]) deviceState.runningConfig.interfaces[name] = {};
+                        }
+                        deviceState.mode = 'interface';
+                        deviceState.currentInterface = name;
+                    }
+                    updatePrompt();
+                    return;
+                }
+
                 for (const name of targets) {
                     const conf = deviceState.runningConfig.interfaces[name];
                     if (!conf) continue;
@@ -1172,6 +1210,15 @@
                 if (mainCommand === 'name') {
                     if (args.length < 2) appendToTerminal('% Incomplete command.');
                     else deviceState.runningConfig.vlans[deviceState.currentVlan].name = args.slice(1).join(' ');
+                }
+                // ▼ 追加: VLANモードから直接別のVLANを作成・移行 ▼
+                else if (mainCommand === 'vlan') {
+                    if (args[1]) {
+                        if (!/^[\d,-]+$/.test(args[1])) { showInvalidMarker(rawVal, args, 1); return; }
+                        deviceState.currentVlan = args[1];
+                        if (!deviceState.runningConfig.vlans[args[1]]) deviceState.runningConfig.vlans[args[1]] = { name: `VLAN${args[1]}`, status: 'active' };
+                        updatePrompt();
+                    } else { appendToTerminal('% Incomplete command.'); }
                 }
                 else if (mainCommand === 'exit') { deviceState.mode = deviceState.configStack.pop(); updatePrompt(); }
                 else if (mainCommand === 'end') { deviceState.mode = 'privileged'; deviceState.configStack = []; updatePrompt(); return; }
