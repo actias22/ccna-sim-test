@@ -11,7 +11,7 @@ const scenarios = [
     tasks: []
   },
 
-// -------------------------------------------------------------
+  // -------------------------------------------------------------
   // 【新】問題①: VLANとLLDPの設定
   // -------------------------------------------------------------
   {
@@ -44,12 +44,12 @@ SW-2(config-vlan)#exit`,
 `SW-1(config)#int e0/2
 SW-1(config-if)#switchport mode access
 SW-1(config-if)#switchport access vlan 35
-SW-1(config-if)exit`,
+SW-1(config-if)#exit`,
 
 `SW-2(config)#int e0/2
 SW-2(config-if)#switchport mode access
 SW-2(config-if)#switchport access vlan 39
-SW-2(config-if)exit`,
+SW-2(config-if)#exit`,
 
 `! SW-1とSW-2の両方でLLDPをグローバルに有効化する
 SW-1、SW-2(config)#lldp run
@@ -177,7 +177,7 @@ clear ip ospf processコマンドを実行する理由は代表ルータの選�
 clear ip ospf processコマンドは実行した際にyes/noを入力する必要があります。
 
 R2# clear ip ospf process
-Reset ALL OSPF processes? [no]: yes　←このyesを入力してEnter
+Reset ALL OSPF processes? [no]: yes ←このyesを入力してEnter
 OSPF processes reset`
     ],
     devices: [
@@ -224,7 +224,7 @@ R2(config-if)#no shut`,
 `R1(config)#interface e0/0 ※タスク１でインターフェースに入っている場合は不要です。
 R1(config-if)#ipv6 address 2001:db8:12::1/126
 
-R2(config)#interface e0/0　※タスク１でインターフェースに入っている場合は不要です。
+R2(config)#interface e0/0 ※タスク１でインターフェースに入っている場合は不要です。
 R2(config-if)#ipv6 address 2001:db8:12::3/126
 
 【解説】IPv6アドレス（/126）の計算方法
@@ -291,10 +291,10 @@ R2(config)#interface e0/0
 R2(config-if)#ip address 10.0.12.18 255.255.255.252
 R2(config-if)#no shut`,
 
-`R1(config)#interface e0/0　※タスク１でインターフェースに入っている場合は不要です。
+`R1(config)#interface e0/0 ※タスク１でインターフェースに入っている場合は不要です。
 R1(config-if)#ipv6 address 2001:db8:12::11/126
 
-R2(config)#interface e0/0　※タスク１でインターフェースに入っている場合は不要です。
+R2(config)#interface e0/0 ※タスク１でインターフェースに入っている場合は不要です。
 R2(config-if)#ipv6 address 2001:db8:12::13/126
 
 【解説】IPv6アドレス（/126）の計算方法
@@ -412,7 +412,7 @@ Sw1,Sw2(config-if-range)#channel-group 12 mode active`
     ]
   },
 
-// -------------------------------------------------------------
+  // -------------------------------------------------------------
   // 【新】問題6: Voice VLAN と LLDP
   // -------------------------------------------------------------
   {
@@ -455,24 +455,42 @@ Sw1,Sw2(config-if)# lldp receive`
       { name: "Sw2", type: "switch", physicalPorts: ["Ethernet0/0", "Ethernet0/1", "Ethernet0/2", "Ethernet0/3"] }
     ],
     validations: [
+      // VLAN作成チェック
       { device: "Sw1", path: "runningConfig.vlans.77.name", expected: "User_VLAN", message: "Sw1: VLAN 77 の名前が 'User_VLAN' ではありません" },
       { device: "Sw1", path: "runningConfig.vlans.177.name", expected: "Voice_VLAN", message: "Sw1: VLAN 177 の名前が 'Voice_VLAN' ではありません" },
       { device: "Sw2", path: "runningConfig.vlans.77.name", expected: "User_VLAN", message: "Sw2: VLAN 77 の名前が 'User_VLAN' ではありません" },
       { device: "Sw2", path: "runningConfig.vlans.177.name", expected: "Voice_VLAN", message: "Sw2: VLAN 177 の名前が 'Voice_VLAN' ではありません" },
-      
+
+      // Sw1: E0/1 - E0/3
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "access", message: "Sw1: E0/1 が access モードではありません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.access_vlan", expected: "77", message: "Sw1: E0/1 に Data VLAN 77 が設定されていません" },
       { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/1.switchport.voice_vlan", expected: "177", message: "Sw1: E0/1 に Voice VLAN 177 が設定されていません" },
-      
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.mode", expected: "access", message: "Sw1: E0/2 が access モードではありません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.access_vlan", expected: "77", message: "Sw1: E0/2 に Data VLAN 77 が設定されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/2.switchport.voice_vlan", expected: "177", message: "Sw1: E0/2 に Voice VLAN 177 が設定されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/3.switchport.mode", expected: "access", message: "Sw1: E0/3 が access モードではありません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/3.switchport.access_vlan", expected: "77", message: "Sw1: E0/3 に Data VLAN 77 が設定されていません" },
+      { device: "Sw1", path: "runningConfig.interfaces.Ethernet0/3.switchport.voice_vlan", expected: "177", message: "Sw1: E0/3 に Voice VLAN 177 が設定されていません" },
+
+      // Sw2: E0/1 - E0/3
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.mode", expected: "access", message: "Sw2: E0/1 が access モードではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.access_vlan", expected: "77", message: "Sw2: E0/1 に Data VLAN 77 が設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/1.switchport.voice_vlan", expected: "177", message: "Sw2: E0/1 に Voice VLAN 177 が設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/2.switchport.mode", expected: "access", message: "Sw2: E0/2 が access モードではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/2.switchport.access_vlan", expected: "77", message: "Sw2: E0/2 に Data VLAN 77 が設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/2.switchport.voice_vlan", expected: "177", message: "Sw2: E0/2 に Voice VLAN 177 が設定されていません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/3.switchport.mode", expected: "access", message: "Sw2: E0/3 が access モードではありません" },
+      { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/3.switchport.access_vlan", expected: "77", message: "Sw2: E0/3 に Data VLAN 77 が設定されていません" },
       { device: "Sw2", path: "runningConfig.interfaces.Ethernet0/3.switchport.voice_vlan", expected: "177", message: "Sw2: E0/3 に Voice VLAN 177 が設定されていません" },
 
+      // LLDPチェック
       { device: "Sw1", path: "runningConfig.lldp.enabled", expected: true, message: "Sw1: LLDPがグローバルで有効になっていません (lldp run)" },
       { device: "Sw1", path: "runningConfig.lldp.interfaces.Ethernet0/0.transmit", expected: true, message: "Sw1: E0/0 で lldp transmit が設定されていません" },
       { device: "Sw1", path: "runningConfig.lldp.interfaces.Ethernet0/0.receive", expected: true, message: "Sw1: E0/0 で lldp receive が設定されていません" },
-      
       { device: "Sw2", path: "runningConfig.lldp.enabled", expected: true, message: "Sw2: LLDPがグローバルで有効になっていません (lldp run)" },
       { device: "Sw2", path: "runningConfig.lldp.interfaces.Ethernet0/0.transmit", expected: true, message: "Sw2: E0/0 で lldp transmit が設定されていません" },
-      
+      { device: "Sw2", path: "runningConfig.lldp.interfaces.Ethernet0/0.receive", expected: true, message: "Sw2: E0/0 で lldp receive が設定されていません" },
+
       // ★ 設定保存チェック
       { device: "Sw1", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "Sw1: 設定が保存されていません (copy run start または write を実行してください)" },
       { device: "Sw2", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "Sw2: 設定が保存されていません (copy run start または write を実行してください)" }
@@ -632,7 +650,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
     ]
   },
 
-// -------------------------------------------------------------
+  // -------------------------------------------------------------
   // 【新】問題⑨: OSPFプロセスの設定（インターフェースベース）
   // -------------------------------------------------------------
   {
@@ -651,9 +669,9 @@ SW-2(config-if-range)# channel-group 12 mode passive`
     ],
     // ▼ ここから練習モード用の解答・解説を追加 ▼
     answers: [
-      "R1(config)#router ospf 30\nR1(config-router)#router-id 10.0.12.1\n\n【解説】\n※上記のe0/0のIPアドレスは構成図上に書いていないので、本来は show run コマンド等で確認して設定する必要がありますが、構成図内のIPアドレスが変わっていなければ確認せずに上記のIPを決め打ちしても大丈夫です。\n\nR1#show run\n＝＝＝＝＝＝省略＝＝＝＝＝＝\n!\nhostname R1\n!\n!\ninterface Ethernet0/0　←★この下の行のIPを入力する\n ip address 10.0.12.1 255.255.255.0\n\n＝＝＝＝＝＝省略＝＝＝＝＝＝\n\n※なお当シミュレータでは再現不可のため確認できませんのでご了承ください。",
+      "R1(config)#router ospf 30\nR1(config-router)#router-id 10.0.12.1\n\n【解説】\n※上記のe0/0のIPアドレスは構成図上に書いていないので、本来は show run コマンド等で確認して設定する必要がありますが、構成図内のIPアドレスが変わっていなければ確認せずに上記のIPを決め打ちしても大丈夫です。\n\nR1#show run\n＝＝＝＝＝＝省略＝＝＝＝＝＝\n!\nhostname R1\n!\n!\ninterface Ethernet0/0 ←★この下の行のIPを入力する\n ip address 10.0.12.1 255.255.255.0\n\n＝＝＝＝＝＝省略＝＝＝＝＝＝\n\n※なお当シミュレータでは再現不可のため確認できませんのでご了承ください。",
       
-      "R1(config)#int range e0/0 - 1\nR1(config-if-range)#ip ospf 30 area 0\nR1(config-if-range)#ip ospf priority 255\nR1(config-if-range)#end\nR1#clear ip ospf process\n\n【解説】\nip ospf priority 255を設定する理由は、対象のルータ（今回の場合はR1）をOSPFのDR（代表ルータ）に確実に選出させるためです。\nOSPFのDR/BDR選出プロセスでは、インターフェースのプライオリティ値（0〜255、デフォルトは1）が最も高いルータが優先的にDRとして選ばれます。そのため、設定できる最高値である「255」を明示的に割り当てることで、他のルータのルータIDの大小に関係なく、R1が常にDRになるようにしています。\n\nclear ip ospf process コマンドを実行する理由は代表ルータの選出を再度行うためです。\nこのコマンドは実行した際にyes/noを入力する必要があります。\n\nR1# clear ip ospf process\nReset ALL OSPF processes? [no]: yes　←このyesを入力してEnter\nOSPF processes reset"
+      "R1(config)#int range e0/0 - 1\nR1(config-if-range)#ip ospf 30 area 0\nR1(config-if-range)#ip ospf priority 255\nR1(config-if-range)#end\nR1#clear ip ospf process\n\n【解説】\nip ospf priority 255を設定する理由は、対象のルータ（今回の場合はR1）をOSPFのDR（代表ルータ）に確実に選出させるためです。\nOSPFのDR/BDR選出プロセスでは、インターフェースのプライオリティ値（0〜255、デフォルトは1）が最も高いルータが優先的にDRとして選ばれます。そのため、設定できる最高値である「255」を明示的に割り当てることで、他のルータのルータIDの大小に関係なく、R1が常にDRになるようにしています。\n\nclear ip ospf process コマンドを実行する理由は代表ルータの選出を再度行うためです。\nこのコマンドは実行した際にyes/noを入力する必要があります。\n\nR1# clear ip ospf process\nReset ALL OSPF processes? [no]: yes ←このyesを入力してEnter\nOSPF processes reset"
     ],
     // ▲ ここまで追加 ▲
     devices: [
@@ -719,7 +737,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
         device: "Branch", 
         path: "runningConfig", 
         condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '0.0.0.0' && r.mask === '0.0.0.0' && r.nextHop === '10.0.22.1'), 
-        message: "Branch: インターネットへの最小ホップのデフォルトルート（10.0.44.1）が正しく設定されていません" 
+        message: "Branch: インターネットへの最小ホップのデフォルトルート（10.0.22.1）が正しく設定されていません" 
       },
       { device: "DH", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "DH: 設定が保存されていません (copy run start を実行してください)" },
       { device: "HQ", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "HQ: 設定が保存されていません (copy run start を実行してください)" },
@@ -727,10 +745,8 @@ SW-2(config-if-range)# channel-group 12 mode passive`
     ]
   },
 
-
-  
-// -------------------------------------------------------------
-  // 【新】問題⑪: 浮動スタティックルート（バックアプホストルート）
+  // -------------------------------------------------------------
+  // 【新】問題⑪: 浮動スタティックルート（バックアップホストルート）
   // -------------------------------------------------------------
   {
     id: "new_q11",
@@ -745,7 +761,7 @@ SW-2(config-if-range)# channel-group 12 mode passive`
     tasks: [
       "1. SJCからISPを経由するデフォルトルートを設定する",
       "2. SQLからPCへのホストルート(プライマリ/浮動バックアップ)を設定する",
-      "3. OAKからWebサーバへのホストルート(プライマリ/浮動バックアップ)を設定する"
+      "3. 代替として10.10.10.0 プライマリリンクでSQLとPCのホストルートを設定する"
     ],
     answers: [
 `SJC(config)#ip route 0.0.0.0 0.0.0.0 209.165.201.2`,
@@ -787,13 +803,13 @@ OAK(config)#ip route 10.10.54.2 255.255.255.255 10.10.10.2 10`
         device: "OAK", 
         path: "runningConfig", 
         condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '10.10.54.2' && r.mask === '255.255.255.255' && r.nextHop === '10.10.54.2' && (r.distance === 1 || r.distance === undefined)), 
-        message: "OAK: Webサーバへのプライマリホストルート（10.10.54.2）が正しく設定されていません" 
+        message: "OAK: プライマリホストルート（10.10.54.2 経由）が正しく設定されていません" 
       },
       { 
         device: "OAK", 
         path: "runningConfig", 
         condition: (config) => config?.routing?.staticRoutes?.some(r => r.destination === '10.10.54.2' && r.mask === '255.255.255.255' && r.nextHop === '10.10.10.2' && r.distance === 10), 
-        message: "OAK: Webサーバへの浮動バックアップホストルート（10.10.10.2、AD: 10）が正しく設定されていません" 
+        message: "OAK: 浮動バックアップホストルート（10.10.10.2 経由、AD: 10）が正しく設定されていません" 
       },
       // 保存の判定
       { device: "SJC", path: "runningConfig.startupConfig", condition: (val) => val != null, message: "SJC: 設定が保存されていません (copy run start を実行してください)" },
